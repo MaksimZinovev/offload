@@ -116,6 +116,16 @@ final class WizardModel: ObservableObject {
         }
         return source
     }
+    /// Step 1 "Refresh" (Q23): real mode restarts the browser's scan (the
+    /// stop/start pair — a stopped browser resets to a fresh scan); demo
+    /// mode is a no-op (the fiction phone stays connected).
+    func refreshDevices() {
+        guard usesRealDevice else { return }
+        let source = ensureDeviceSource()
+        source.stop()
+        source.start()
+    }
+
     static var devicePhotos: Int { yearCounts.values.reduce(0, +) } // 62,539 — stays consistent with yearCounts
     static let deviceVideos = 1_842
     static let deviceSizeGB = 84

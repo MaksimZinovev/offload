@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-13 20:07
+**Last Updated:** 2026-12-13 20:12
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
 
@@ -33,6 +33,7 @@
 - **M1 accepted (commit `5b87ad9`)**: 5-step `Step` enum (`connect`, `photos`, `destination`, `progress`, `confirm`); Back off on Step 1 and off on Step 4 during the copy; Continue gates (Step 1 = connected and not locked, Step 4 = copy complete); `startExport()` keeps the step and creates the destination folder when missing; default destination `~/Pictures/Offload`; `exportTargetURL` = the destination (no suffix); real phone always (`OFFLOAD_DEVICE` unset or "real"; any other value = demo, demo phone connected from launch); `DeviceSnapshot.locked` from ICC `-9943`; `checklistDone`; `resetForNewRun()`; header "Step N/5 - <title>" + 5 pips. Temporary wiring: the old screens are connected to the nearest new steps; `WelcomeView.swift` and `NextStepsView.swift` are dead files until M3 deletes them; the footer "Export" on Step 4 is temporary until M5.
 - Review findings fixed in M1: the default folder was `~/Pictures` (missing "Offload"); the demo phone was "not connected" after "Start again".
 - **M2 accepted (this commit)**: `WizardShell.swift` — left panel with the 4 blocks (Connected devices always visible; Overview, Selected, Status as folds), the fold rule (Overview and Selected open at each step change; Status open on Step 1, closed on Steps 2–5; a user toggle holds until the next step change), the 5 checklist texts, footer Back / Continue / Start again on Step 5 (temporary footer "Export" on Step 4 stays until M5). Verified: pi-main `swift build`, `make-app.sh`, demo launch with a window screenshot (dark mode, Step 1). Known gap for M3: the Selected block shows "…" for photos although the selection count is known. Known limit: in real mode, total size and date range are "…" (not computed); decide after the click-through.
+- **M3 accepted**: `ConnectView.swift` (new) replaces `WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` (deleted); `DeviceDetailsRows` removed from the shell (dead after the deletion). Three states with their texts; "Refresh" → `WizardModel.refreshDevices()` (real: stop + start of the browser; demo: no-op). The device card dot is 3-state (green / yellow / grey). The Selected "photos" row shows the selection count. Review finding fixed: the panel was taller than the fixed window at Step 1 (the "Connected devices" heading was clipped) — panel spacings reduced; verified with a window screenshot.
 
 ## Plan — 2 epics, 6 milestones
 
@@ -64,7 +65,10 @@ One milestone at a time. Each milestone ends with a report: "CPn done: what chan
 
 - `Sources/Offload/WizardModel.swift` — M1 model (see the milestone log)
 - `Sources/Offload/DeviceSource.swift` — `DeviceSnapshot.locked`, set from ICC `-9943`
-- `Sources/Offload/WizardShell.swift` — M1 temporary chrome (header, 5 pips, 5-case switch); M2 replaces the chrome (left panel, folds, footer)
+- `Sources/Offload/WizardShell.swift` — M1 temporary chrome (header, 5 pips, 5-case switch); M2 replaces the chrome (left panel, folds, footer); M3: `.connect` routes to `ConnectView`, 3-state dot, selection count, tighter panel spacings
+- `Sources/Offload/Screens/ConnectView.swift` — new Step 1 view (M3)
+- `Sources/Offload/Screens/WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` — deleted in M3 (replaced by `ConnectView.swift`)
+- `Sources/Offload/WizardShell.swift` — M2 temporary chrome
 - `Sources/Offload/Screens/ConnectDeviceView.swift` — APP1 switch removed (temporary view until M3)
 - `Sources/Offload/Screens/SummaryView.swift` — caller of `resetForNewRun()` (label still "Export more" until M6)
 

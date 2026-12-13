@@ -42,26 +42,28 @@ struct WizardShell: View {
 
     /// Connected devices is never a fold; Overview/Selected/Status fold.
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 26) {
+        VStack(alignment: .leading, spacing: 14) {
             deviceBlock
             foldBlock("Overview", open: $overviewOpen, rows: { overviewRows })
             foldBlock("Selected", open: $selectedOpen, rows: { selectedRows })
             foldBlock("Status", open: $statusOpen, rows: { statusRows })
             Spacer()
         }
-        .padding(14)
+        .padding(12)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
     }
 
-    /// Block 1: status dot + device name, or grey dot + "No phone found".
+    /// Block 1: the state dot + device name — or grey dot + "No phone
+    /// found". The card frame belongs to a connection (mockup 1.3: none
+    /// while no phone); the dot is green unlocked, yellow locked (Q23).
     private var deviceBlock: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Connected devices")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 Circle()
-                    .fill(model.deviceConnected ? Color.green : Color.clear)
+                    .fill(deviceDotColor)
                     .overlay(Circle().stroke(.secondary, lineWidth: 1))
                     .frame(width: 10, height: 10)
                     .accessibilityHidden(true)
@@ -69,9 +71,20 @@ struct WizardShell: View {
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(RoundedRectangle(cornerRadius: 6).fill(.quinary))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+            .background {
+                if model.deviceConnected { RoundedRectangle(cornerRadius: 6).fill(.quinary) }
+            }
+            .overlay {
+                if model.deviceConnected { RoundedRectangle(cornerRadius: 6).stroke(.separator) }
+            }
         }
+    }
+
+    /// Q23: green unlocked, yellow locked; no phone is the empty fill over
+    /// the shared grey stroke.
+    private var deviceDotColor: Color {
+        if !model.deviceConnected { return .clear }
+        return model.deviceLocked ? .yellow : .green
     }
 
     private func foldBlock(
@@ -79,7 +92,7 @@ struct WizardShell: View {
         open: Binding<Bool>,
         @ViewBuilder rows: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
                 open.wrappedValue.toggle()
             } label: {
@@ -120,7 +133,7 @@ struct WizardShell: View {
     /// date ranges and anything else the app cannot know show "…"
     /// (never invented).
     private var overviewRows: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             if model.usesRealDevice {
                 let countsKnown = model.deviceItemCount > 0
                 row("photos", countsKnown ? model.devicePhotoCount.formatted() : "…")
@@ -141,13 +154,14 @@ struct WizardShell: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Block 3 (the current selection): live values only. The photo/video
-    /// split and the selection's size are not derivable (scopeTotal is
-    /// kinds-agnostic), so those rows stay "…". The date range comes from
-    /// the selected years; the last-10 box has no known window.
+    /// Block 3 (the current selection): live values only. The selection
+    /// count (scopeTotal, kinds-agnostic) is the "photos" row — "…" when
+    /// 0; the video split and the size are not derivable, so they stay
+    /// "…". The date range comes from the selected years; the last-10 box
+    /// has no known window.
     private var selectedRows: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            row("photos", "…")
+        VStack(alignment: .leading, spacing: 4) {
+            row("photos", model.scopeTotal > 0 ? model.scopeTotal.formatted() : "…")
             row("videos", "…")
             row("total size", "…")
             row("date range", selectedRangeText)
@@ -168,7 +182,7 @@ struct WizardShell: View {
 
     /// Block 4: the five-item checklist; the ticks come from checklistDone.
     private var statusRows: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(zip(statusTexts, model.checklistDone)), id: \.0) { text, done in
                 HStack(alignment: .top, spacing: 8) {
                     ZStack {
@@ -239,10 +253,10 @@ struct WizardShell: View {
 
     @ViewBuilder
     private var screen: some View {
-        // Q27 mapping: the 5 steps route to the existing screens; Step 1
-        // merges into one view at M3 (ConnectDeviceView holds it for now).
+        // Q27 mapping: M3 replaced the 3 old Step-1 views with ConnectView;
+        // M4–M6 replace the remaining screens.
         switch model.step {
-        case .connect: ConnectDeviceView(model: model)
+        case .connect: ConnectView(model: model)
         case .photos: ScopeView(model: model)
         case .destination: DestinationView(model: model)
         case .progress: ExportProgressView(model: model)
@@ -325,41 +339,5 @@ struct WizardShell: View {
         case .progress: model.readyToExport || model.copyDone
         default: true
         }
-    }
-}
-
-/// The unfolded per-device details: fictional demo stats, except in real
-/// mode where only derivable real counts are shown — stats
-/// that cannot be derived for free (GB size, year range, ETA) are hidden,
-/// not fabricated.
-/// (M1 remnant: still used by WelcomeView until M3 deletes both.)
-struct DeviceDetailsRows: View {
-    @ObservedObject var model: WizardModel
-
-    // String(year) — LocalizedStringKey would locale-format plain Ints ("2,018–2,026").
-    private var yearRangeText: String {
-        "\(String(WizardModel.deviceYearRange.lowerBound))–\(String(WizardModel.deviceYearRange.upperBound))"
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if model.usesRealDevice {
-                // Item count 0 also covers "connected, still enumerating" —
-                // nothing is invented meanwhile.
-                if model.deviceItemCount > 0 {
-                    Text("\(model.devicePhotoCount.formatted()) photos")
-                    Text("\(model.deviceVideoCount.formatted()) videos")
-                }
-            } else {
-                Text("\(WizardModel.devicePhotos.formatted()) photos")
-                Text("\(WizardModel.deviceVideos.formatted()) videos")
-                Text("\(WizardModel.deviceSizeGB) GB total size")
-                Text("\(yearRangeText) date range")
-                Text("≈ \(WizardModel.deviceExportMinutes) mins estimated export time")
-            }
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
     }
 }
