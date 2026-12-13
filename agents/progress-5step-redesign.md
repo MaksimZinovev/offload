@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-13 20:12
+**Last Updated:** 2026-12-13 20:15
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
 
@@ -34,6 +34,7 @@
 - Review findings fixed in M1: the default folder was `~/Pictures` (missing "Offload"); the demo phone was "not connected" after "Start again".
 - **M2 accepted (this commit)**: `WizardShell.swift` — left panel with the 4 blocks (Connected devices always visible; Overview, Selected, Status as folds), the fold rule (Overview and Selected open at each step change; Status open on Step 1, closed on Steps 2–5; a user toggle holds until the next step change), the 5 checklist texts, footer Back / Continue / Start again on Step 5 (temporary footer "Export" on Step 4 stays until M5). Verified: pi-main `swift build`, `make-app.sh`, demo launch with a window screenshot (dark mode, Step 1). Known gap for M3: the Selected block shows "…" for photos although the selection count is known. Known limit: in real mode, total size and date range are "…" (not computed); decide after the click-through.
 - **M3 accepted**: `ConnectView.swift` (new) replaces `WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` (deleted); `DeviceDetailsRows` removed from the shell (dead after the deletion). Three states with their texts; "Refresh" → `WizardModel.refreshDevices()` (real: stop + start of the browser; demo: no-op). The device card dot is 3-state (green / yellow / grey). The Selected "photos" row shows the selection count. Review finding fixed: the panel was taller than the fixed window at Step 1 (the "Connected devices" heading was clipped) — panel spacings reduced; verified with a window screenshot.
+- **M4 accepted**: `ScopeView.swift` (Step 2: body text "Select photos to copy from device to destination folder"; the checkbox list unchanged; the old title and the duplicate count/time line removed) and `DestinationView.swift` (Step 3: "Select destination folder", "Browse" → `NSOpenPanel` for folders, "Selected: <full path>"). Model: `setDestination(_:)` + `resetFinishedRun()` — a destination or selection change after a completed copy returns Step 4 to the ready state. Verified by `swift build` and code review only: the demo window cannot be stepped automatically (System Events does not see the SwiftUI buttons); the user clicks through at the end.
 
 ## Plan — 2 epics, 6 milestones
 
@@ -67,6 +68,8 @@ One milestone at a time. Each milestone ends with a report: "CPn done: what chan
 - `Sources/Offload/DeviceSource.swift` — `DeviceSnapshot.locked`, set from ICC `-9943`
 - `Sources/Offload/WizardShell.swift` — M1 temporary chrome (header, 5 pips, 5-case switch); M2 replaces the chrome (left panel, folds, footer); M3: `.connect` routes to `ConnectView`, 3-state dot, selection count, tighter panel spacings
 - `Sources/Offload/Screens/ConnectView.swift` — new Step 1 view (M3)
+- `Sources/Offload/Screens/ScopeView.swift` — Step 2 body text + checkboxes only (M4)
+- `Sources/Offload/Screens/DestinationView.swift` — Step 3 Browse + selected path (M4)
 - `Sources/Offload/Screens/WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` — deleted in M3 (replaced by `ConnectView.swift`)
 - `Sources/Offload/WizardShell.swift` — M2 temporary chrome
 - `Sources/Offload/Screens/ConnectDeviceView.swift` — APP1 switch removed (temporary view until M3)

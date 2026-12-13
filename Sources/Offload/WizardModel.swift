@@ -163,8 +163,24 @@ final class WizardModel: ObservableObject {
 
     // MARK: - Selection (screen 5)
 
+    /// The destination "setter path" (brief M4): records the folder and
+    /// invalidates a completed copy's result.
+    func setDestination(_ url: URL?) {
+        destination = url
+        resetFinishedRun()
+    }
+
+    /// Selection/destination changes after a completed copy void its
+    /// result — Step 4 returns to the ready state with the Export button.
+    private func resetFinishedRun() {
+        if case .finished = run {
+            run = .idle
+        }
+    }
+
     func setLatestSelected(_ on: Bool) {
         latestSelected = on
+        resetFinishedRun()
     }
 
     /// Independent checkbox semantics — year checks leave the last-10 box alone.
@@ -172,12 +188,14 @@ final class WizardModel: ObservableObject {
         if !selectedYears.insert(year).inserted {
             selectedYears.remove(year)
         }
+        resetFinishedRun()
     }
 
     /// Footer's "Clear selection": everything off (Continue disables on empty).
     func clearSelection() {
         latestSelected = false
         selectedYears = []
+        resetFinishedRun()
     }
 
     /// Photos the current selection matches.

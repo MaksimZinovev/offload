@@ -1,24 +1,18 @@
 import SwiftUI
 
-/// Screen 5 — "What photos do you want to copy?": independent checkboxes per
-/// the mockup (chips + count-cap UI dropped; the model keeps `exportCount`,
-/// unwired, for the real-ops cap). Counts + estimate always live below;
-/// footer's "Clear selection" empties everything and Continue disables on an
-/// empty selection.
+/// Step 2 (Q21): the scope checkboxes only — the panel's Selected block
+/// carries the count and the estimate (never shown twice here).
 struct ScopeView: View {
     @ObservedObject var model: WizardModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("What photos do you want to copy?")
+            Text("Select photos to copy from device to destination folder")
             Toggle("The last 10 photos", isOn: latestBinding)
             Toggle("This year", isOn: yearBinding(WizardModel.currentYear))
             ForEach([2025, 2024, 2023], id: \.self) { year in
                 Toggle(String(year), isOn: yearBinding(year))
             }
-            Text("≈ \(model.scopeTotal.formatted()) photos · est ~\(model.estimatedMinutes) min")
-                .foregroundStyle(.secondary)
-                .padding(.top, 8)
         }
     }
 
