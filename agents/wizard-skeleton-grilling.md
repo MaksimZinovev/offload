@@ -60,3 +60,27 @@ A: Mockups restructure the wizard. Confirmed by user:
 - New 7-step map: 1 Welcome (Connected devices list + unfoldable device details: n photos/l videos/m total size/yyyy-yyyy range/z mins) · 2 Next steps (plan as system-driven checklist — item 1 auto-ticks when connected) · 3 Connect device (demo "Connected - test it", right-side placeholder reserved for a connection visual) · 4 Destination folder (suggested default path in grey, "Choose folder…" demo button, Continue enabled — default counts as set) · 5 Photo selection (checkboxes, "last 10" preselected + uncheckable, selection may be empty → Continue disabled; footer gains Clear selection) · 6 Copying (current design, restyled) · 7 Summary (current design, restyled)
 - Header: "Step N of 7 - <title>" + 7 square pips right, filled through the current step; compact "Connected devices:" line (dot + name + unfold) persists top-left on steps 2+
 - Old standalone analysis screen is replaced: device details carry n/l/m/yyyy-yyyy/z
+
+## Q20 — 5-step redesign review (2026-12-13): what is Step 5 "Confirm"?
+A: UI only for the MVP. "Start again" is the one live action: it resets the run state and returns to Step 1. "Delete", its progress ("Deleted N of M"), "Reveal in Finder" and "Cancel" render inert (grey, "Available in a later version"). Purpose of the step in a later version: delete from the phone the files that were copied. Supersedes the Q10 shape (toggle-section + Delete button); real delete stays a later version.
+
+## Q21 — Step 4 "Export": what starts the copy, and what shows when it ends?
+A: The copy starts only when the user presses "Export" (not on entry). "Continue" is off until the copy is complete. Two states. During the copy: "Copied 2 of 12 ⌛", progress bar, "about N minutes left", Cancel (confirm first). When complete: "Copied 12 of 12", full bar, "Copied to <destination> · 0 problems" (or "N files not copied"); "Reveal in Finder" works only after the copy; "Export" and "Cancel" hide; checklist item 4 ticks.
+
+## Q22 — Phone mode in the 5-step MVP
+A: Real phone always. Demo mode only through the `OFFLOAD_DEVICE` env setting (tests). The in-app "My iPhone (real transfer)" switch (APP1) and its persisted pref (`offload.deviceMode`) go away; `envDeviceMode` stays as the test override.
+
+## Q23 — Step 1 "Connect": how many states?
+A: Three. Connected: green dot, Continue on. Locked: yellow dot, instruction "Unlock your iPhone, then tap Trust.", Continue off. No phone: grey dot + "No phone found", Continue off. Overview and Selected show "…" when a value is unknown. In the Locked state checklist item 1 (connect via USB cable) is ticked (the cable is connected) — per mockup "Step 1.2 - Locked". "Refresh" re-scans.
+
+## Q24 — Destination rule
+A: The user picks the exact destination folder; the app makes no extra folder. The `<base>/Offload` rule (Q19 / IE2) is dropped. Default: `~/Pictures/Offload`, created by the app on first use. "Browse" replaces the default with the picked folder; Step 3 shows the full path after "Selected:". Files go into `year/month` folders inside the destination.
+
+## Q25 — Left panel (Overview / Selected / Status): open or closed by default?
+A: Step 1: all three blocks open. From Step 2: Status closed by default (the pips and the title show the same progress); Overview and Selected stay open. The user can open or close any block at any time.
+
+## Q26 — Chrome defaults proposed at the review (no objection; not confirmed one by one)
+A: No Back button on Step 1 (no earlier screen); Steps 2–5 keep Back (Step 5 → Step 4 shows the completed copy). Titles: "Step 2/5 - Select photos" and "Step 3/5 - Select destination" (the board says "Select" on both). One checklist text on all steps: "4. Export selected files" (the Step 1.2 / 1.3 mockups still say "Complete copying process"). The numbers in Overview and Selected on the mockups are placeholders (the 12 selected items show the whole-phone 150 MB / 2020-2026); do not copy them into the app.
+
+## Q27 — 7 → 5 screen map (not yet implemented)
+A: Source of truth: `offload.tldraw` page "MVP 1", frames "Step 1" … "Step 5", plus the screenshot states "Step 1.2 - Locked", "Step 1.3 - No Phone", "Step 4.2 - Copied". Step 1 Connect = Welcome + Next steps + Connect device merged into one view (`WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` are replaced). Step 2 Select photos = photo selection (`ScopeView.swift`). Step 3 Select destination = `DestinationView.swift` (Browse + "Selected: <path>"). Step 4 Export = `ExportProgressView.swift` (Q21). Step 5 Confirm = `SummaryView.swift` → inert delete UI + Start again (Q20). `WizardModel`: `Step` enum with 5 cases, `defaultDestination = ~/Pictures/Offload`, `exportTargetURL` = the destination with no suffix, `resetForNewRun()` for Start again, a "copy complete" result state. `WizardShell`: header "Step N/5 - <title>", 5 pips, left panel with the four blocks (Connected devices, Overview, Selected, Status), Back/Continue footer. Status: review only — implementation is a separate session.

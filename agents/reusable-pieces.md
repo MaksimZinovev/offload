@@ -6,6 +6,9 @@
 
 **Highest leverage, from your mac list**
 
+https://github.com/jaywcjlove/devtutor
+
+
 | Repo | Why it matters for this build |
 |---|---|
 | **rsyncosx/RsyncUI** — SwiftUI GUI over the rsync engine | The architectural twin of PhotosExport.app: a polished GUI wrapping a battle-tested CLI engine, with estimate and progress UX to study. And it proves the pattern ships — DMGs on its releases page |
