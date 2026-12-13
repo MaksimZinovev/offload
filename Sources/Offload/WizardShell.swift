@@ -290,12 +290,11 @@ struct WizardShell: View {
     }
 
     /// Step 5's only live control (Q20): "Start again" resets and returns to
-    /// Step 1. Step 4 keeps the temporary footer "Export" until M5 moves it
-    /// into the body.
+    /// Step 1. Step 4's primary is Continue (the in-body Export button owns
+    /// starting the copy).
     private var primaryLabel: String {
         switch model.step {
         case .confirm: "Start again"
-        case .progress where !model.copyDone: "Export"
         default: "Continue"
         }
     }
@@ -303,8 +302,6 @@ struct WizardShell: View {
     private func primaryAction() {
         switch model.step {
         case .confirm: model.resetForNewRun()
-        case .progress where model.readyToExport:
-            model.startExport() // temp wiring until M5's in-body Export button
         default:
             model.next()
         }
@@ -325,8 +322,8 @@ struct WizardShell: View {
 
     private var showsPrimary: Bool {
         switch model.step {
-        // Step 4 hides the footer primary while the copy runs (Q21: only
-        // live controls); its Export/Continue here are temporary until M5.
+        // Step 4's Continue hides while the copy runs (Q21: the state shows
+        // only its live controls; Cancel is the in-body one).
         case .progress: !model.runInProgress
         default: true
         }
@@ -336,7 +333,7 @@ struct WizardShell: View {
         switch model.step {
         case .connect: model.deviceConnected && !model.deviceLocked
         case .photos: model.scopeTotal > 0
-        case .progress: model.readyToExport || model.copyDone
+        case .progress: model.copyDone
         default: true
         }
     }

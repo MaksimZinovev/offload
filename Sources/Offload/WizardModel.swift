@@ -44,6 +44,9 @@ final class WizardModel: ObservableObject {
     /// dropped); kept per confirmed plan for the real-ops count cap.
     @Published private(set) var exportCount: Int? = 10
     @Published private(set) var run: RunState = .idle
+    /// Why the last copy stopped (or nil): shown on Step 4's ready state.
+    /// Cleared at each start and by "Start again".
+    @Published private(set) var lastRunError: String?
     /// The estimate frozen at run start (FB1.1) — the progress ETA reads
     /// this, not the live scope walk (no O(n²) main-thread re-walk per
     /// transfer tick, and no live-count drift mid-run).
@@ -297,6 +300,7 @@ final class WizardModel: ObservableObject {
 
     func startExport() {
         guard case .idle = run, scopeTotal > 0, let exportBase = exportTargetURL else { return }
+        lastRunError = nil
         // Q-D: the destination folder exists before any engine runs (the
         // default ~/Pictures/Offload and Browse picks alike). Non-fatal: a
         // failure shows up as per-file errors in the summary, never a crash.
@@ -352,8 +356,14 @@ final class WizardModel: ObservableObject {
                 run = .finished(summary) // stays on Step 4: the completed state owns the screen
             } catch {
                 // Cancellation (or a fatal engine error): back to Step 4's ready
-                // state (the Export button shows again; Q-B).
+                // state (the Export button shows again; Q-B). A cancel is the
+                // user's own act, not an error — no stop message for it.
                 run = .idle
+                if !Task.isCancelled {
+                    lastRunError = (error as? DeviceDownloadError) == .phoneLocked
+                        ? "The copy stopped: the phone is locked. Unlock it, then press Export again."
+                        : "The copy stopped. Press Export to try again."
+                }
             }
         }
     }
@@ -393,6 +403,7 @@ final class WizardModel: ObservableObject {
     func resetForNewRun() {
         exportTask?.cancel()
         run = .idle
+        lastRunError = nil
         latestSelected = true
         selectedYears = []
         destination = Self.defaultDestination

@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-13 20:54
+**Last Updated:** 2026-12-13 21:05
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
 
@@ -40,6 +40,7 @@
   - `ConnectView.swift`: locked text = "Unlock your iPhone. If the phone asks, tap Trust."
   - User-verified on the real phone (4 checks): yellow at launch with a locked phone; Continue stays off; unlock turns green with no click; Refresh keeps the phone; no phone shows "No phone found".
   - Evidence (research-docs-grounding, Apple docs + SDK headers): `isLocked` = deletion protection, not the passcode state (not used); `isAccessRestrictedAppleDevice` and the two delegate messages are the documented passcode signals; `ICReturn.deviceIsPasscodeLocked = -9943`.
+- **M5 accepted**: `ExportProgressView.swift` (Step 4): body "Export selected files"; Ready = "Export" + the stop message when the last copy stopped (`lastRunError`); Copying = "Copied N of M" + hourglass, progress bar, "about N minutes left", Cancel (confirm first); Complete = "Copied M of M", full bar, "Copied to <destination> · 0 problems" (or "· N files not copied"), "Reveal in Finder". `WizardModel.lastRunError` (locked phone: "The copy stopped: the phone is locked. Unlock it, then press Export again."; other: "The copy stopped. Press Export to try again."). Shell: the footer primary on Step 4 is "Continue", hidden during the copy and enabled only when the copy is complete (the temporary footer Export is gone). Verified by `swift build` and code review; the real copy is part of the user's click-through.
 
 ## Plan — 2 epics, 6 milestones
 
@@ -83,6 +84,7 @@ One milestone at a time. Each milestone ends with a report: "CPn done: what chan
 - `Sources/Offload/Screens/ScopeView.swift` — Step 2 body text + checkboxes only (M4)
 - `Sources/Offload/Screens/DestinationView.swift` — Step 3 Browse + selected path (M4)
 - `Sources/Offload/DeviceSource.swift` — M4.5: lock detection (property + delegate messages + error), retry timer, `refresh()`; `Sources/Offload/Screens/ConnectView.swift` — locked text (M4.5)
+- `Sources/Offload/Screens/ExportProgressView.swift` — Step 4 rewrite (M5); `Sources/Offload/WizardModel.swift` — `lastRunError` (M5); `Sources/Offload/WizardShell.swift` — Step 4 footer (M5)
 - `Sources/Offload/Screens/WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` — deleted in M3 (replaced by `ConnectView.swift`)
 - `Sources/Offload/WizardShell.swift` — M2 temporary chrome
 - `Sources/Offload/Screens/ConnectDeviceView.swift` — APP1 switch removed (temporary view until M3)
