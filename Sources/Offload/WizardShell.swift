@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// The 7-screen wizard chrome: step header + pips, connected-devices line
-/// (steps 2+), center screen, footer controls.
+/// The 5-step wizard chrome: header "Step N/5 - <title>" + 5 pips,
+/// connected-devices line (steps 2+), center screen, footer controls.
+/// (M1: the screens keep their current layouts; the Q27 chrome rebuild
+/// lands at M2.)
 struct WizardShell: View {
     @StateObject private var model = WizardModel()
     /// Unfold state of the compact devices line — persists across steps 2-5.
@@ -13,7 +15,7 @@ struct WizardShell: View {
             header
             Divider()
             VStack(alignment: .leading, spacing: 12) {
-                if model.step != .welcome {
+                if model.step != .connect {
                     ConnectedDevicesLine(model: model, unfolded: $deviceDetailsUnfolded)
                 }
                 screen
@@ -28,29 +30,27 @@ struct WizardShell: View {
 
     private var stepTitle: String {
         switch model.step {
-        case .welcome: "Welcome"
-        case .nextSteps: "Next steps"
-        case .connectDevice: "Connect device"
-        case .destination: "Select destination folder"
+        case .connect: "Connect"
         case .photos: "Select photos"
-        case .progress: "Copying"
-        case .summary: "Summary"
+        case .destination: "Select destination"
+        case .progress: "Export"
+        case .confirm: "Confirm"
         }
     }
 
     private var header: some View {
         HStack {
-            Text("Step \(model.step.rawValue) of 7 - \(stepTitle)")
+            Text("Step \(model.step.rawValue)/5 - \(stepTitle)")
             Spacer()
             pips
         }
         .padding(.bottom, 8)
     }
 
-    /// Seven square pips — filled through the current step (mockup).
+    /// Five square pips — filled through the current step (mockup).
     private var pips: some View {
         HStack(spacing: 6) {
-            ForEach(1...7, id: \.self) { pip in
+            ForEach(1...5, id: \.self) { pip in
                 RoundedRectangle(cornerRadius: 2)
                     .fill(pip <= model.step.rawValue ? Color.accentColor : Color.clear)
                     .overlay(RoundedRectangle(cornerRadius: 2).stroke(.secondary, lineWidth: 1))
@@ -58,19 +58,19 @@ struct WizardShell: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(model.step.rawValue) of 7")
+        .accessibilityLabel("Step \(model.step.rawValue) of 5")
     }
 
     @ViewBuilder
     private var screen: some View {
+        // Q27 mapping: the 5 steps route to the existing screens; Step 1
+        // merges into one view at M3 (ConnectDeviceView holds it for now).
         switch model.step {
-        case .welcome: WelcomeView(model: model)
-        case .nextSteps: NextStepsView(model: model)
-        case .connectDevice: ConnectDeviceView(model: model)
-        case .destination: DestinationView(model: model)
+        case .connect: ConnectDeviceView(model: model)
         case .photos: ScopeView(model: model)
+        case .destination: DestinationView(model: model)
         case .progress: ExportProgressView(model: model)
-        case .summary: SummaryView(model: model)
+        case .confirm: SummaryView(model: model)
         }
     }
 
@@ -85,7 +85,7 @@ struct WizardShell: View {
             }
             Spacer()
             if showsPrimary {
-                Button("Continue") { primaryAction() }
+                Button(model.step == .progress && !model.copyDone ? "Export" : "Continue") { primaryAction() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!nextEnabled)
@@ -114,23 +114,28 @@ struct WizardShell: View {
 
     private var showsPrimary: Bool {
         switch model.step {
-        case .progress, .summary: false
+        case .confirm: false // Step 5: the footer "Start again" lands at M6
+        // Step 4 hides the footer primary while the copy runs (Q-B: only
+        // live controls); its Export/Continue are the temp wiring below.
+        case .progress: !model.runInProgress
         default: true
         }
     }
 
     private var nextEnabled: Bool {
         switch model.step {
-        case .connectDevice: model.deviceConnected
+        case .connect: model.deviceConnected && !model.deviceLocked
         case .photos: model.scopeTotal > 0
+        case .progress: model.readyToExport || model.copyDone
         default: true
         }
     }
 
     private func primaryAction() {
-        if model.step == .photos {
-            model.startExport()
-        } else {
+        switch model.step {
+        case .progress where model.readyToExport:
+            model.startExport() // temp wiring until M5's in-body Export button
+        default:
             model.next()
         }
     }

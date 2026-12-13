@@ -30,7 +30,7 @@ struct SummaryView: View {
                 }
                 Divider()
                 HStack(spacing: 12) {
-                    Button("Export more") { model.exportMore() }
+                    Button("Export more") { model.resetForNewRun() }
                     Button("Quit") { NSApp.terminate(nil) }
                 }
             }

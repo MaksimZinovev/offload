@@ -12,7 +12,7 @@ import PhotosExportCore
 @MainActor
 final class WizardModel: ObservableObject {
     enum Step: Int {
-        case welcome = 1, nextSteps, connectDevice, destination, photos, progress, summary
+        case connect = 1, photos, destination, progress, confirm
     }
 
     enum RunState {
@@ -21,8 +21,13 @@ final class WizardModel: ObservableObject {
         case finished(ExportSummary)
     }
 
-    @Published private(set) var step: Step = .welcome
+    @Published private(set) var step: Step = .connect
+    /// Highest step reached this run (the Status-checklist ticks, Q-E);
+    /// reset by resetForNewRun().
+    @Published private(set) var highestStep: Step = .connect
     @Published var deviceConnected = false
+    /// Mirrors DeviceSnapshot.locked (real mode only; demo never locks).
+    @Published private(set) var deviceLocked = false
     /// Real-mode mirrors of DeviceSource's snapshot; mock mode never touches
     /// these (the name stays the fiction default, counts stay 0).
     @Published private(set) var deviceName = WizardModel.fictionDeviceName
@@ -49,31 +54,13 @@ final class WizardModel: ObservableObject {
     static let yearCounts: [Int: Int] = [2026: 4_812, 2025: 11_234, 2024: 18_976, 2023: 27_517]
     static let currentYear = 2026
 
-    // MARK: - Device mode (env OFFLOAD_DEVICE > in-app pref > demo fiction)
+    // MARK: - Device mode (Q22: real phone always; OFFLOAD_DEVICE forces demo)
 
-    /// The in-app toggle pref (APP1): "real" / "demo"; ABSENT = demo. Set from
-    /// the Connect-device screen so the family flips it inside the app — no
-    /// Terminal. In the app bundle, the `defaults`-CLI domain is the bundle
-    /// id (com.maksimzinovev.Offload).
-    static let deviceModePrefKey = "offload.deviceMode"
-
-    /// Launch-time env override (dev/CI contract, unchanged): `OFFLOAD_DEVICE`
-    /// set at all is decisive — exactly "real" forces real mode; ANY other
-    /// value (incl. "off") forces demo EVEN IF the pref says real (escape
-    /// hatch so tests/CI stay deterministic). nil = unset → the persisted
-    /// pref decides.
-    private static let envDeviceMode: Bool? =
-        ProcessInfo.processInfo.environment["OFFLOAD_DEVICE"].map { $0 == "real" }
-
-    /// Env-forced runs (dev/CI): the in-app toggle shows the resolved truth
-    /// but cannot flip it (env-wins contract; deterministic for CI).
-    static var deviceModeEnvForced: Bool { envDeviceMode != nil }
-
-    /// Resolved real-vs-demo device mode (env > pref > demo). DYNAMIC after
-    /// the in-app toggle (APP1) — every device-mode branch reads this, never
-    /// a stored copy. Demo default: no pref + no env = false (today's
-    /// behavior, byte-for-byte: no source, no extra publishes).
-    @Published private(set) var usesRealDevice = false
+    /// Real phone is the default (Q22): `OFFLOAD_DEVICE` unset or "real" →
+    /// real; any other value ("off" in tests/CI and the demo app) → demo,
+    /// byte-for-byte. The in-app toggle and the `offload.deviceMode` pref
+    /// are gone — env is the only override. Fixed at launch.
+    let usesRealDevice: Bool
 
     /// The demo (fiction) device name.
     static let fictionDeviceName = "iPhone 13 Pro"
@@ -87,15 +74,15 @@ final class WizardModel: ObservableObject {
     private var deviceCancellable: AnyCancellable?
 
     init() {
-        // Resolution order (APP1): env wins; else the persisted pref
-        // (string "real" only); else the demo fiction default.
-        if let forced = Self.envDeviceMode {
-            usesRealDevice = forced
-        } else {
-            usesRealDevice = UserDefaults.standard.string(forKey: Self.deviceModePrefKey) == "real"
-        }
+        // Q22 resolution: unset env or "real" → real; any other value → demo.
+        usesRealDevice = ProcessInfo.processInfo.environment["OFFLOAD_DEVICE"]
+            .map { $0 == "real" } ?? true
         if usesRealDevice {
             ensureDeviceSource().start()
+        } else {
+            // Demo is connected from launch (the 5-step Step 1 has only
+            // "Refresh" — there is no in-app connect button anymore).
+            deviceConnected = true
         }
     }
 
@@ -111,41 +98,15 @@ final class WizardModel: ObservableObject {
     /// only in real mode).
     private func applyDeviceSnapshot(_ snap: DeviceSnapshot) {
         deviceConnected = snap.connected
+        deviceLocked = snap.locked
         if let name = snap.deviceName, !name.isEmpty { deviceName = name }
         deviceItemCount = snap.itemCount
         devicePhotoCount = snap.photoCount
         deviceVideoCount = snap.videoCount
     }
 
-    // MARK: - In-app device-mode toggle (APP1; Connect-device screen only)
-
-    /// Switch to the real phone: persist the pref and start the live browser
-    /// (idempotent). Belt-and-braces idle guard — the toggle lives only on
-    /// the Connect-device screen, which is unreachable mid-run.
-    func enableRealDeviceMode() {
-        guard case .idle = run, !usesRealDevice else { return }
-        usesRealDevice = true
-        UserDefaults.standard.set("real", forKey: Self.deviceModePrefKey)
-        ensureDeviceSource().start()
-    }
-
-    /// Switch back to the demo fiction: stop the browser (the source object
-    /// stays alive but stopped — same call deinit makes), restore the
-    /// fiction device branch, persist "demo".
-    func disableRealDeviceMode() {
-        guard case .idle = run, usesRealDevice else { return }
-        usesRealDevice = false
-        UserDefaults.standard.set("demo", forKey: Self.deviceModePrefKey)
-        // stop() publishes the empty snapshot, resetting connected/counts;
-        // the name is deliberately left alone by the snapshot mirror, so the
-        // fiction name is restored explicitly.
-        deviceSource?.stop()
-        deviceName = Self.fictionDeviceName
-        deviceConnected = false
-    }
-
     /// The real browser, created on first need (a demo launch has none) and
-    /// reused across toggles; start()/stop() are the restart pair.
+    /// reused across runs; start()/stop() are the restart pair.
     private func ensureDeviceSource() -> DeviceSource {
         if let source = deviceSource { return source }
         let source = DeviceSource()
@@ -162,14 +123,16 @@ final class WizardModel: ObservableObject {
     /// ~540 photos/min, rounded up (same rate as the scope estimate).
     static var deviceExportMinutes: Int { exportMinutes(for: devicePhotos) }
 
-    /// Demo default (agreed): ~/Downloads — the picked BASE folder; the app
-    /// creates `<base>/Offload` (grilling model), see `exportTargetURL`.
+    /// Default destination (Q24): ~/Pictures/Offload — the folder itself;
+    /// the app creates it on first use (startExport, Q-D).
     static let defaultDestination = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Downloads", isDirectory: true)
+        .appendingPathComponent("Pictures", isDirectory: true)
+        .appendingPathComponent("Offload", isDirectory: true)
 
-    /// The copy target: `<picked base>/Offload` — derived (nil-safe), never stored.
-    /// In real mode this is the engine's exportBase (the engine writes <target>/YYYY/MM).
-    var exportTargetURL: URL? { destination?.appendingPathComponent("Offload") }
+    /// The copy target (Q24): the destination itself — no `<base>/Offload`
+    /// suffix anymore. In real mode this is the engine's exportBase (the
+    /// engine writes <target>/YYYY/MM inside it).
+    var exportTargetURL: URL? { destination }
 
     /// Path text without a trailing slash (URLs of directory targets keep one).
     static func displayPath(_ url: URL) -> String {
@@ -232,11 +195,47 @@ final class WizardModel: ObservableObject {
         max(1, Int((Double(photos) / 540).rounded(.up)))
     }
 
+    // MARK: - Step 4 run-state helpers (the Status ticks and footer gates)
+
+    /// The copy is running (Q21/Q-B: Step 4 hides its idle controls).
+    var runInProgress: Bool {
+        if case .running = run { return true }
+        return false
+    }
+
+    /// The copy completed (Q21: Continue is off until the copy is complete).
+    var copyDone: Bool {
+        if case .finished = run { return true }
+        return false
+    }
+
+    /// Step 4's ready state (Q21): idle and the selection feeds a copy.
+    var readyToExport: Bool {
+        if case .idle = run { return scopeTotal > 0 }
+        return false
+    }
+
+    /// The five Status ticks (Q-E, one place): 1 cable connected (green or
+    /// yellow — locked counts), 2/3 the user moved past those steps this
+    /// run, 4 the copy finished, 5 never in the MVP (delete is inert).
+    var checklistDone: [Bool] {
+        return [
+            deviceConnected,
+            highestStep.rawValue > Step.photos.rawValue,
+            highestStep.rawValue > Step.destination.rawValue,
+            copyDone,
+            false,
+        ]
+    }
+
     // MARK: - Navigation
 
+    /// Back is live on Steps 2–5 — off on Step 1 (no earlier screen) and off
+    /// on Step 4 while the copy runs (brief; Q20–Q27).
     var canGoBack: Bool {
         switch step {
-        case .welcome, .progress, .summary: false
+        case .connect: false
+        case .progress: !runInProgress
         default: true
         }
     }
@@ -248,17 +247,20 @@ final class WizardModel: ObservableObject {
 
     /// Continue on the current step. Gates mirror the per-screen button
     /// disabling; the button is the primary gate, this guards behind it.
-    /// Destination has no gate — the default counts as chosen (Q19).
+    /// Destination has no gate — the default counts as chosen (Q19). Step 4
+    /// continues only after the copy finished (Q21).
     func next() {
         switch step {
-        case .connectDevice: guard deviceConnected else { return }
+        case .connect: guard deviceConnected, !deviceLocked else { return }
+        case .progress: guard copyDone else { return }
         default: break
         }
         guard let nextStep = Step(rawValue: step.rawValue + 1) else { return }
+        highestStep = nextStep // next() only moves forward
         step = nextStep
     }
 
-    // MARK: - Export (screens 5-7)
+    // MARK: - Export (Step 4)
 
     /// Engine switch: `OFFLOAD_ENGINE=real` runs the real engine; unset or any
     /// other value keeps the mock, so plain `swift run` behaves exactly as
@@ -268,7 +270,12 @@ final class WizardModel: ObservableObject {
 
     func startExport() {
         guard case .idle = run, scopeTotal > 0, let exportBase = exportTargetURL else { return }
-        step = .progress
+        // Q-D: the destination folder exists before any engine runs (the
+        // default ~/Pictures/Offload and Browse picks alike). Non-fatal: a
+        // failure shows up as per-file errors in the summary, never a crash.
+        if !FileManager.default.fileExists(atPath: exportBase.path) {
+            try? FileManager.default.createDirectory(at: exportBase, withIntermediateDirectories: true)
+        }
         let selection: YearSelection
         if latestSelected {
             // The latest 10 — a count-based fetch the real engine grows later;
@@ -315,12 +322,11 @@ final class WizardModel: ObservableObject {
                         self?.handleEvent(event)
                     }
                 }
-                run = .finished(summary)
-                step = .summary
+                run = .finished(summary) // stays on Step 4: the completed state owns the screen
             } catch {
-                // Cancellation (or a fatal engine error) returns to the selection step.
+                // Cancellation (or a fatal engine error): back to Step 4's ready
+                // state (the Export button shows again; Q-B).
                 run = .idle
-                step = .photos
             }
         }
     }
@@ -353,21 +359,18 @@ final class WizardModel: ObservableObject {
         }
     }
 
-    // MARK: - Fresh run (after summary)
+    // MARK: - Fresh run (Start again, Step 5)
 
-    /// "Export more": full reset to a fresh run — defaults restored, back to
-    /// Welcome (nothing kept).
-    func exportMore() {
+    /// "Start again" (Q20): full reset to a fresh run — defaults restored,
+    /// back to Step 1 (nothing kept).
+    func resetForNewRun() {
         exportTask?.cancel()
         run = .idle
         latestSelected = true
         selectedYears = []
         destination = Self.defaultDestination
-        if !usesRealDevice {
-            // Real phone stays connected — the browser keeps the truth.
-            deviceConnected = false
-        }
-        step = .welcome
+        highestStep = .connect
+        step = .connect
     }
 
     private var exportTask: Task<Void, Never>?

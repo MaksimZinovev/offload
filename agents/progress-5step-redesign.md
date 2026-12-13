@@ -1,0 +1,88 @@
+# Session Progress Log — 5-step wizard redesign
+
+## Current State
+
+**Last Updated:** 2026-12-13 19:56
+**Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
+**Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
+
+## Status
+
+### What's Done
+
+- [x] Design review of the board page "MVP 1" against the current app and `agents/user-experience.md`
+- [x] Decisions Q20–Q27 recorded in `agents/wizard-skeleton-grilling.md` (commit `02fdbea`)
+- [x] Repo committed up to `26e5416` (working tree clean). Commit `26e5416` adds the `swiftui-pro` skill and the icon source screenshots.
+- [x] Build baseline at `c9ff77c`: `swift build` green, `sh scripts/make-app.sh` green (bundle `.build/Offload.app`)
+
+### What's In Progress
+
+- [ ] Team work: pi-main orchestrates, `alpha` implements. Status: M1 accepted and committed. The user restarts Alpha with a fresh session; pi-main briefs the new Alpha for M2–M6.
+  - Details: after the restart, pi-main sends a self-contained brief (Q20–Q27, rules, plan, reporting protocol).
+  - Blockers: none
+
+### What's Next
+
+1. The user restarts Alpha. pi-main briefs the new Alpha (M2–M6).
+2. Epic A (chrome): M2 `WizardShell`.
+3. Epic B (screens): M3 Step 1, M4 Steps 2 and 3, M5 Step 4, M6 Step 5.
+4. Final verification: `swift build`, `sh scripts/make-app.sh`, diff review against Q20–Q27, then the user clicks through all 5 steps.
+
+### Milestone log
+
+- **M1 accepted (commit `m1`)**: 5-step `Step` enum (`connect`, `photos`, `destination`, `progress`, `confirm`); Back off on Step 1 and off on Step 4 during the copy; Continue gates (Step 1 = connected and not locked, Step 4 = copy complete); `startExport()` keeps the step and creates the destination folder when missing; default destination `~/Pictures/Offload`; `exportTargetURL` = the destination (no suffix); real phone always (`OFFLOAD_DEVICE` unset or "real"; any other value = demo, demo phone connected from launch); `DeviceSnapshot.locked` from ICC `-9943`; `checklistDone`; `resetForNewRun()`; header "Step N/5 - <title>" + 5 pips. Temporary wiring: the old screens are connected to the nearest new steps; `WelcomeView.swift` and `NextStepsView.swift` are dead files until M3 deletes them; the footer "Export" on Step 4 is temporary until M5.
+- Review findings fixed in M1: the default folder was `~/Pictures` (missing "Offload"); the demo phone was "not connected" after "Start again".
+
+## Plan — 2 epics, 6 milestones
+
+One milestone at a time. Each milestone ends with a report: "CPn done: what changed, build result, blockers". Alpha waits for an answer before the next milestone.
+
+| Epic | Milestone | Scope | Acceptance |
+|---|---|---|---|
+| A | M1 `WizardModel` | 5-step `Step` enum; Back off on Step 1; gates; `resetForNewRun()`; default destination `~/Pictures/Offload` (made on first use); no "Offload" suffix; real phone always (demo only with `OFFLOAD_DEVICE`); locked-phone flag | `swift build` green; mock mode unchanged |
+| A | M2 `WizardShell` | Header "Step N/5 - <title>"; 5 pips; left panel with 4 blocks (Connected devices, Overview, Selected, Status); Status closed from Step 2; Back/Continue footer | `swift build` green; screenshot of Step 1 in demo mode |
+| B | M3 Step 1 | One view replaces `WelcomeView`, `NextStepsView`, `ConnectDeviceView`; 3 states (connected, locked, no phone); Refresh; Status checklist | `swift build` green; 3 states reachable in code paths |
+| B | M4 Steps 2 and 3 | Step 2 "Select photos": checkbox list; Step 3 "Select destination": Browse + "Selected: <full path>" | `swift build` green |
+| B | M5 Step 4 | "Export" starts the copy; states: copying (Copied N of M ⌛, bar, about N minutes left, Cancel) and complete (Copied M of M, result line, Reveal in Finder, Continue on) | `swift build` green |
+| B | M6 Step 5 | Inert Delete / progress / Reveal in Finder / Cancel (grey, "Available in a later version"); "Start again" → Step 1 | `swift build` green |
+| — | Final | Bundle + diff review + user click-through | User accepts |
+
+## Blockers / Risks
+
+- [ ] **Locked-phone signal**: Step 1 needs a "locked" state. `DeviceSource` must expose it (session open error `-9943`). Alpha confirms how the source reports it today, before M1.
+- [ ] **Real phone is the default**: a plain `swift run` without `OFFLOAD_DEVICE` now needs a phone and a bundle identity for the GUI. Tests and screenshots use `OFFLOAD_DEVICE=off` (forces demo).
+- [ ] **GUI steering**: no auto-typing while the user is active. pi-main verifies with build, diff, and a launch screenshot. The user does the live click-through.
+
+## Decisions Made
+
+- **Design decisions Q20–Q27**: see `agents/wizard-skeleton-grilling.md`. Context: review of the board with the user on 2026-12-13.
+- **Two epics, one at a time**: 6 milestones are more than 5, so the work is split. Context: keep Alpha on one small change at a time.
+- **Alpha never commits**: pi-main reviews the diff and commits after each accepted milestone. Context: project rule in `AGENTS.md`.
+
+## Files Modified This Session
+
+- `Sources/Offload/WizardModel.swift` — M1 model (see the milestone log)
+- `Sources/Offload/DeviceSource.swift` — `DeviceSnapshot.locked`, set from ICC `-9943`
+- `Sources/Offload/WizardShell.swift` — M1 temporary chrome (header, 5 pips, 5-case switch); M2 replaces it
+- `Sources/Offload/Screens/ConnectDeviceView.swift` — APP1 switch removed (temporary view until M3)
+- `Sources/Offload/Screens/SummaryView.swift` — caller of `resetForNewRun()` (label still "Export more" until M6)
+
+- `agents/wizard-skeleton-grilling.md` — Q20–Q27 added (commit `02fdbea`)
+- `agents/reusable-pieces.md` — link to `jaywcjlove/devtutor` added (not made in this session; committed in `02fdbea`)
+- `.agents/skills/swiftui-pro/`, `skills-lock.json`, `assets/screenshot-mockup-transparent-bg.png`, `assets/screenshot-raw.png` — added before this session; committed in `26e5416`
+- `agents/progress-5step-redesign.md` — this file
+
+## Evidence of Completion
+
+- [x] Build baseline: `swift build` → "Build complete!" at `c9ff77c`
+- [x] Bundle baseline: `sh scripts/make-app.sh` → "bundle ready at .build/Offload.app"
+- [x] Build after M1 and its fix: `swift build` → "Build complete!" (pi-main's own run, 2026-12-13 19:56)
+- [ ] Final `swift build` and `sh scripts/make-app.sh` after M6
+- [ ] Manual verification by the user: all 5 steps with the phone
+
+## Notes for Next Session
+
+- The decisions log is `agents/wizard-skeleton-grilling.md` Q20–Q27. Read it before any screen change.
+- Mock mode must stay byte-for-byte. Demo mode is only for tests (`OFFLOAD_DEVICE=off`).
+- Alpha standing rules: skills first (`write-swift`, `swiftui-expert-skill`, `ponytail`), STOP-and-ask on major issues, report per checkpoint and wait.
+- `agents/user-experience.md` is not in git on purpose. Keep it out of commits.

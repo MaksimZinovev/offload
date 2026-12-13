@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// Screen 3 — connect device (APP1): the in-app mode toggle + mode
-/// instruction at left, right-side box reserved for the future connection
-/// visual (empty styled box for now). The toggle's value IS the model's
-/// resolved mode (no local @State drift); in env-forced runs it shows the
-/// truth and is disabled. Real mode mirrors honest state only (name +
-/// counts when derivable, nothing fabricated); the demo fiction branch is
-/// exactly as CP3. Continue stays gated on the device being connected.
+/// Step 1 (temp view until M3) — connect device: mode instruction at left,
+/// right-side box reserved for the future connection visual (empty styled
+/// box for now). Real phone is the only mode (Q22; the APP1 toggle is
+/// gone). Real mode mirrors honest state only (name + counts when
+/// derivable, nothing fabricated); the demo fiction branch is exactly as
+/// CP3. Continue stays gated on the device being connected.
 struct ConnectDeviceView: View {
     @ObservedObject var model: WizardModel
 
@@ -14,16 +13,6 @@ struct ConnectDeviceView: View {
         HStack(alignment: .center, spacing: 24) {
             VStack(alignment: .leading, spacing: 16) {
                 Text(instruction)
-                // APP1: the no-Terminal mode switch — value flows from the
-                // resolved mode; picks apply through the idle-guarded helpers.
-                Picker("Device mode", selection: deviceMode) {
-                    Text("Demo device (sample photos)").tag(false)
-                    Text("My iPhone (real transfer)").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityLabel("Device mode")
-                .disabled(WizardModel.deviceModeEnvForced)
                 if model.usesRealDevice {
                     if model.deviceConnected {
                         // Counts only when the catalog says > 0 (0 also covers
@@ -62,16 +51,6 @@ struct ConnectDeviceView: View {
         }
         .font(.callout)
         .foregroundStyle(.secondary)
-    }
-
-    /// Binding via the helpers: the picker can only flip the resolved mode via
-    /// enable/disableRealDeviceMode(); a pick that a guard bounces just
-    /// never changes the get — truth stays model-side, never in @State.
-    private var deviceMode: Binding<Bool> {
-        Binding(
-            get: { model.usesRealDevice },
-            set: { $0 ? model.enableRealDeviceMode() : model.disableRealDeviceMode() }
-        )
     }
 
     /// Reserved spot for the connection visual (mockup: 218x268 box labelled

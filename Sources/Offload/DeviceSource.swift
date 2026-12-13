@@ -8,6 +8,9 @@ import UniformTypeIdentifiers
 /// stats we cannot derive (GB size, year range) are not here at all.
 struct DeviceSnapshot {
     var connected = false
+    /// Session open failed with ICC -9943 — the phone is locked (Step 1's
+    /// yellow-dot state); false in the demo's empty snapshot.
+    var locked = false
     var deviceName: String?
     /// Media files on the camera (`camera.mediaFiles`: image, movie, audio;
     /// folders excluded). 0 while the session opens / enumerates — nothing is
@@ -33,6 +36,9 @@ final class DeviceSource: NSObject, ObservableObject {
 
     private var browser: ICDeviceBrowser?
     private var camera: ICCameraDevice?
+    /// Set by the last session-open error (ICC -9943); cleared by a clean
+    /// open, a removal, or stop(). Read only in publishSnapshot.
+    private var sessionLocked = false
     /// Completion outlet of the live download run (nil between runs); the
     /// download loop consumes it, and teardown/removal finish() it.
     private var downloadStream: AsyncStream<DownloadResult>.Continuation?
@@ -63,6 +69,7 @@ final class DeviceSource: NSObject, ObservableObject {
         browser = nil
         downloadStream?.finish() // aborts a run in progress
         downloadStream = nil
+        sessionLocked = false
         snapshot = DeviceSnapshot()
     }
 
@@ -79,9 +86,17 @@ final class DeviceSource: NSObject, ObservableObject {
     private func cameraRemoved(_ device: ICDevice) {
         guard camera != nil, device === camera else { return }
         camera = nil
+        sessionLocked = false
         downloadStream?.finish() // a run in progress aborts with its stream
         downloadStream = nil
         publishSnapshot()
+    }
+
+    /// ICC -9943 ("Please unlock …"): the session opened with the phone
+    /// locked; a clean open (nil error) clears it.
+    private static func isPhoneLockedError(_ error: (any Error)?) -> Bool {
+        guard let nsError = error as? NSError else { return false }
+        return nsError.domain == "com.apple.ImageCaptureCore" && nsError.code == -9943
     }
 
     private static func itemKind(_ item: ICCameraItem) -> ItemKind {
@@ -94,6 +109,7 @@ final class DeviceSource: NSObject, ObservableObject {
     private func publishSnapshot() {
         var snap = DeviceSnapshot()
         snap.connected = camera != nil
+        snap.locked = sessionLocked
         if let camera {
             snap.deviceName = camera.name ?? camera.productKind ?? "iPhone"
             // One walk per publish; publishes are batch-boundary events, so
@@ -205,9 +221,8 @@ final class DeviceSource: NSObject, ObservableObject {
                 onEvent(.assetFailed(index: index, total: preparedItems.count, isVideo: prepared.isVideo, summary: error.localizedDescription))
                 let nsError = error as NSError
                 if nsError.domain == "com.apple.ImageCaptureCore", nsError.code == -9943 {
-                    // Breadcrumb for the UX pass: surface "unlock the phone"
-                    // on the copying screen; IC2 fails the run into the
-                    // wizard's catch (back to .photos).
+                    // IC2: the locked phone fails the run into the wizard's
+                    // catch — the Export screen returns to its ready state.
                     throw DeviceDownloadError.phoneLocked
                 }
             } else {
@@ -282,10 +297,13 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
     func device(_ device: ICDevice, didOpenSessionWithError error: (any Error)?) {
         // Open result — the phone-side allow/deny is the user's business; if
         // denied, the device shows named-but-unenumerated, which is honest.
-        // Breadcrumb for IC2 (downloads): ICC returns -9943
-        // "Please unlock <name>" here while the phone is locked — yet a
-        // cached catalog still arrives; downloads need the unlocked state.
-        Self.onMain {}
+        // ICC returns -9943 "Please unlock <name>" here while the phone is
+        // locked (the cached catalog still arrives; downloads need the
+        // unlocked state) — surfaced for Step 1's Locked state.
+        Self.onMain {
+            self.sessionLocked = Self.isPhoneLockedError(error)
+            self.publishSnapshot()
+        }
     }
 
     func device(_ device: ICDevice, didCloseSessionWithError error: (any Error)?) {
