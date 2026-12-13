@@ -42,6 +42,9 @@ final class DeviceSource: NSObject, ObservableObject {
     /// Completion outlet of the live download run (nil between runs); the
     /// download loop consumes it, and teardown/removal finish() it.
     private var downloadStream: AsyncStream<DownloadResult>.Continuation?
+    /// Locked-phone session-open retry (M4.5-a): alive only while the phone
+    /// is connected and locked; unlock/removal/stop each kill it.
+    private var lockRetryTimer: Timer?
 
     private enum ItemKind { case photo, video, other }
 
@@ -61,6 +64,8 @@ final class DeviceSource: NSObject, ObservableObject {
     /// more" restarts reuse the one browser. Delegates are nil'd before the
     /// framework objects are released (ICDevice delegates are assign).
     func stop() {
+        lockRetryTimer?.invalidate()
+        lockRetryTimer = nil
         browser?.delegate = nil
         camera?.delegate = nil
         camera?.requestCloseSession()
@@ -75,6 +80,18 @@ final class DeviceSource: NSObject, ObservableObject {
 
     // MARK: - Main-actor handlers (delegate bridge targets)
 
+    /// Step 1 "Refresh" (M4.5-b): a present camera re-opens its session in
+    /// place — never the lossy browser restart; restart is for scanning
+    /// anew when no camera is present (the launch path).
+    func refresh() {
+        if let camera {
+            camera.requestOpenSession()
+        } else {
+            stop()
+            start()
+        }
+    }
+
     private func cameraAdded(_ device: ICDevice) {
         guard camera == nil, let camera = device as? ICCameraDevice else { return }
         self.camera = camera
@@ -87,6 +104,8 @@ final class DeviceSource: NSObject, ObservableObject {
         guard camera != nil, device === camera else { return }
         camera = nil
         sessionLocked = false
+        lockRetryTimer?.invalidate()
+        lockRetryTimer = nil
         downloadStream?.finish() // a run in progress aborts with its stream
         downloadStream = nil
         publishSnapshot()
@@ -94,9 +113,42 @@ final class DeviceSource: NSObject, ObservableObject {
 
     /// ICC -9943 ("Please unlock …"): the session opened with the phone
     /// locked; a clean open (nil error) clears it.
+    /// M4.5 (Apple-docs evidence): the passcode state is the access
+    /// restriction — icAccessRestrictedAppleDevice; isLocked only means
+    /// "no deletion of any asset".
+    private var polledDeviceLocked: Bool {
+        camera?.isAccessRestrictedAppleDevice == true
+    }
+
     private static func isPhoneLockedError(_ error: (any Error)?) -> Bool {
         guard let nsError = error as? NSError else { return false }
         return nsError.domain == "com.apple.ImageCaptureCore" && nsError.code == -9943
+    }
+
+    /// M4.5-a: while connected and locked, re-open the session every few
+    /// seconds so unlocking the phone turns the state green with no click.
+    /// The timer dies on unlock (didOpenSessionWithError), removal
+    /// (cameraRemoved) and stop().
+    private static let lockRetryInterval: TimeInterval = 3
+
+    private func scheduleLockRetry() {
+        lockRetryTimer?.invalidate()
+        lockRetryTimer = nil
+        guard sessionLocked, camera != nil else { return }
+        let timer = Timer(timeInterval: Self.lockRetryInterval, repeats: true) { [weak self] _ in
+            Self.onMain { self?.retryLockOpen() }
+        }
+        RunLoop.main.add(timer, forMode: .default)
+        lockRetryTimer = timer
+    }
+
+    private func retryLockOpen() {
+        guard sessionLocked, camera != nil else {
+            lockRetryTimer?.invalidate()
+            lockRetryTimer = nil
+            return
+        }
+        camera?.requestOpenSession()
     }
 
     private static func itemKind(_ item: ICCameraItem) -> ItemKind {
@@ -109,7 +161,11 @@ final class DeviceSource: NSObject, ObservableObject {
     private func publishSnapshot() {
         var snap = DeviceSnapshot()
         snap.connected = camera != nil
-        snap.locked = sessionLocked
+        // M4.5: launch-time locked case — a phone locked before the app
+        // started opens its session with no -9943 error, so the polled
+        // device flag joins the error-derived one. Property per Apple docs:
+        // access restriction (the passcode gate), not isLocked.
+        snap.locked = sessionLocked || polledDeviceLocked
         if let camera {
             snap.deviceName = camera.name ?? camera.productKind ?? "iPhone"
             // One walk per publish; publishes are batch-boundary events, so
@@ -302,6 +358,12 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
         // unlocked state) — surfaced for Step 1's Locked state.
         Self.onMain {
             self.sessionLocked = Self.isPhoneLockedError(error)
+            if self.sessionLocked {
+                self.scheduleLockRetry()
+            } else {
+                self.lockRetryTimer?.invalidate()
+                self.lockRetryTimer = nil
+            }
             self.publishSnapshot()
         }
     }
@@ -332,8 +394,27 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
     func cameraDevice(_ camera: ICCameraDevice, didRenameItems items: [ICCameraItem]) {}
     func cameraDeviceDidChangeCapability(_ camera: ICCameraDevice) {}
     func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {}
-    func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {}
-    func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {}
+    // M4.5: restriction events carry the launch-time locked phone. Enable:
+    // Apple device pass-code-locked, media unavailable. Remove: unlocked and
+    // available again — the unlock lands green with no click.
+    func cameraDeviceDidEnableAccessRestriction(_ device: ICDevice) {
+        Self.onMain {
+            guard device === self.camera else { return }
+            self.sessionLocked = true
+            self.publishSnapshot()
+        }
+    }
+
+    func cameraDeviceDidRemoveAccessRestriction(_ device: ICDevice) {
+        Self.onMain {
+            guard device === self.camera else { return }
+            self.sessionLocked = false
+            self.lockRetryTimer?.invalidate()
+            self.lockRetryTimer = nil
+            self.publishSnapshot()
+        }
+    }
+
 }
 
 // MARK: - Download types (IC2)

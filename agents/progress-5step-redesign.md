@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-13 20:15
+**Last Updated:** 2026-12-13 20:54
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
 
@@ -35,6 +35,11 @@
 - **M2 accepted (this commit)**: `WizardShell.swift` — left panel with the 4 blocks (Connected devices always visible; Overview, Selected, Status as folds), the fold rule (Overview and Selected open at each step change; Status open on Step 1, closed on Steps 2–5; a user toggle holds until the next step change), the 5 checklist texts, footer Back / Continue / Start again on Step 5 (temporary footer "Export" on Step 4 stays until M5). Verified: pi-main `swift build`, `make-app.sh`, demo launch with a window screenshot (dark mode, Step 1). Known gap for M3: the Selected block shows "…" for photos although the selection count is known. Known limit: in real mode, total size and date range are "…" (not computed); decide after the click-through.
 - **M3 accepted**: `ConnectView.swift` (new) replaces `WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` (deleted); `DeviceDetailsRows` removed from the shell (dead after the deletion). Three states with their texts; "Refresh" → `WizardModel.refreshDevices()` (real: stop + start of the browser; demo: no-op). The device card dot is 3-state (green / yellow / grey). The Selected "photos" row shows the selection count. Review finding fixed: the panel was taller than the fixed window at Step 1 (the "Connected devices" heading was clipped) — panel spacings reduced; verified with a window screenshot.
 - **M4 accepted**: `ScopeView.swift` (Step 2: body text "Select photos to copy from device to destination folder"; the checkbox list unchanged; the old title and the duplicate count/time line removed) and `DestinationView.swift` (Step 3: "Select destination folder", "Browse" → `NSOpenPanel` for folders, "Selected: <full path>"). Model: `setDestination(_:)` + `resetFinishedRun()` — a destination or selection change after a completed copy returns Step 4 to the ready state. Verified by `swift build` and code review only: the demo window cannot be stepped automatically (System Events does not see the SwiftUI buttons); the user clicks through at the end.
+- **M4.5 accepted (lock detection + Refresh)** — from the user's phone test:
+  - `DeviceSource.swift`: locked flag = the session-open error `-9943` OR `ICCameraDevice.isAccessRestrictedAppleDevice` OR the delegate message `cameraDeviceDidEnableAccessRestriction`; `cameraDeviceDidRemoveAccessRestriction` clears it and kills the retry timer. A 3-second timer retries the session open while the open failed with `-9943` (killed on unlock, removal, stop). `refresh()`: a present camera re-opens its session in place; no camera = browser stop + start.
+  - `ConnectView.swift`: locked text = "Unlock your iPhone. If the phone asks, tap Trust."
+  - User-verified on the real phone (4 checks): yellow at launch with a locked phone; Continue stays off; unlock turns green with no click; Refresh keeps the phone; no phone shows "No phone found".
+  - Evidence (research-docs-grounding, Apple docs + SDK headers): `isLocked` = deletion protection, not the passcode state (not used); `isAccessRestrictedAppleDevice` and the two delegate messages are the documented passcode signals; `ICReturn.deviceIsPasscodeLocked = -9943`.
 
 ## Plan — 2 epics, 6 milestones
 
@@ -49,6 +54,13 @@ One milestone at a time. Each milestone ends with a report: "CPn done: what chan
 | B | M5 Step 4 | "Export" starts the copy; states: copying (Copied N of M ⌛, bar, about N minutes left, Cancel) and complete (Copied M of M, result line, Reveal in Finder, Continue on) | `swift build` green |
 | B | M6 Step 5 | Inert Delete / progress / Reveal in Finder / Cancel (grey, "Available in a later version"); "Start again" → Step 1 | `swift build` green |
 | — | Final | Bundle + diff review + user click-through | User accepts |
+
+## Platform facts added in this session (verified on the user's phone, 2026-12-13)
+
+- With a locked phone connected before the app starts, ImageCaptureCore sends all three lock signals at launch: `isAccessRestrictedAppleDevice = true`, `cameraDeviceDidEnableAccessRestriction`, and the open error `-9943`. The catalog stays empty while locked (the Overview shows "…").
+- When the user unlocks the phone, `cameraDeviceDidRemoveAccessRestriction` arrives and a new session open succeeds. A one-time open attempt alone is not sufficient: the app must listen to the delegate message or poll the property.
+- `ICCameraDevice.isLocked` stayed `false` during the lock; it is the deletion-protection flag, not the passcode state.
+- "Trust This Computer" is a phone-side message that appears only the first time a phone connects to a Mac. A trusted Mac never sees it again.
 
 ## Blockers / Risks
 
@@ -70,6 +82,7 @@ One milestone at a time. Each milestone ends with a report: "CPn done: what chan
 - `Sources/Offload/Screens/ConnectView.swift` — new Step 1 view (M3)
 - `Sources/Offload/Screens/ScopeView.swift` — Step 2 body text + checkboxes only (M4)
 - `Sources/Offload/Screens/DestinationView.swift` — Step 3 Browse + selected path (M4)
+- `Sources/Offload/DeviceSource.swift` — M4.5: lock detection (property + delegate messages + error), retry timer, `refresh()`; `Sources/Offload/Screens/ConnectView.swift` — locked text (M4.5)
 - `Sources/Offload/Screens/WelcomeView.swift`, `NextStepsView.swift`, `ConnectDeviceView.swift` — deleted in M3 (replaced by `ConnectView.swift`)
 - `Sources/Offload/WizardShell.swift` — M2 temporary chrome
 - `Sources/Offload/Screens/ConnectDeviceView.swift` — APP1 switch removed (temporary view until M3)
