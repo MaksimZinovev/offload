@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-14 13:40
+**Last Updated:** 2026-12-14 13:54
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
 
@@ -42,6 +42,8 @@
   - Evidence (research-docs-grounding, Apple docs + SDK headers): `isLocked` = deletion protection, not the passcode state (not used); `isAccessRestrictedAppleDevice` and the two delegate messages are the documented passcode signals; `ICReturn.deviceIsPasscodeLocked = -9943`.
 - **M5 accepted**: `ExportProgressView.swift` (Step 4): body "Export selected files"; Ready = "Export" + the stop message when the last copy stopped (`lastRunError`); Copying = "Copied N of M" + hourglass, progress bar, "about N minutes left", Cancel (confirm first); Complete = "Copied M of M", full bar, "Copied to <destination> · 0 problems" (or "· N files not copied"), "Reveal in Finder". `WizardModel.lastRunError` (locked phone: "The copy stopped: the phone is locked. Unlock it, then press Export again."; other: "The copy stopped. Press Export to try again."). Shell: the footer primary on Step 4 is "Continue", hidden during the copy and enabled only when the copy is complete (the temporary footer Export is gone). Verified by `swift build` and code review; the real copy is part of the user's click-through.
 - **M5.1 accepted (user-verified on the phone)**: Step 4 "Cancel" stops the copy at once (the task cancel + `ICCameraDevice.cancelDownload()` on the device path; the header documents the method at `ICCameraDevice.h` lines 243–246) and then shows the dialog "The copy stopped. N of M photos copied." with "OK"; the app stays on Step 4; the confirm-first dialog is gone. "Export" again skips the photos that are already in the destination folder (`DeviceSource.download`: same-name file exists → counted as done, no new download, not a failure).
+- **M6 accepted**: `SummaryView.swift` renamed to `ConfirmView.swift` (struct `ConfirmView`; the shell's `.confirm` route uses it). Step 5 body: "Delete exported files from iPhone?"; "Delete" grey (disabled) with the note "Available in a later version"; "Deleted 0 of N" with an empty bar (N = the selection count); the destination path on the right (home-relative); "Reveal in Finder" works; no Cancel. Footer on Step 5: "Back", "Quit" (closes the app), "Export more" (the old "Start again": `resetForNewRun()`). The old summary content is removed. User decisions of 2026-12-14 for this screen: all three footer buttons work; the Deleted line is honest (0 of N); Reveal works.
+- **Final state**: all 6 milestones + M4.5 + M5.1 are committed. The final click-through by the user is the last open item.
 
 ## Plan — 2 epics, 6 milestones
 

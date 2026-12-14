@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The 5-step wizard chrome (Q25–Q27): header "Step N/5 - <title>" + 5 pips
@@ -260,7 +261,7 @@ struct WizardShell: View {
         case .photos: ScopeView(model: model)
         case .destination: DestinationView(model: model)
         case .progress: ExportProgressView(model: model)
-        case .confirm: SummaryView(model: model)
+        case .confirm: ConfirmView(model: model)
         }
     }
 
@@ -274,6 +275,11 @@ struct WizardShell: View {
                 Button("Clear selection") { model.clearSelection() }
             }
             Spacer()
+            if model.step == .confirm {
+                // Step 5 only (M6): "Quit" closes the app; "Export more" is
+                // the primary on its right.
+                Button("Quit") { NSApp.terminate(nil) }
+            }
             if showsPrimary {
                 Button(primaryLabel) { primaryAction() }
                     .buttonStyle(.borderedProminent)
@@ -289,12 +295,13 @@ struct WizardShell: View {
         .padding(.top, 8)
     }
 
-    /// Step 5's only live control (Q20): "Start again" resets and returns to
-    /// Step 1. Step 4's primary is Continue (the in-body Export button owns
-    /// starting the copy).
+    /// Step 5's primary (Q20/M6): "Export more" — the old "Start again",
+    /// same action (resetForNewRun) — resets and returns to Step 1; the new
+    /// "Quit" sits on its left. Step 4's primary is Continue (the in-body
+    /// Export button owns starting the copy).
     private var primaryLabel: String {
         switch model.step {
-        case .confirm: "Start again"
+        case .confirm: "Export more"
         default: "Continue"
         }
     }
