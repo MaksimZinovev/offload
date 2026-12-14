@@ -22,7 +22,7 @@ struct WizardShell: View {
         "2. Select photos to copy",
         "3. Select destination folder",
         "4. Export selected files",
-        "5. Confirm deleting photos from iPhone",
+        "5. Delete files from iPhone",
     ]
 
     var body: some View {
@@ -221,11 +221,11 @@ struct WizardShell: View {
 
     private var stepTitle: String {
         switch model.step {
-        case .connect: "Connect"
-        case .photos: "Select photos"
+        case .connect: "Connect device"
+        case .photos: "Select files"
         case .destination: "Select destination"
-        case .progress: "Export"
-        case .confirm: "Confirm"
+        case .progress: "Export files"
+        case .confirm: "Delete files"
         }
     }
 

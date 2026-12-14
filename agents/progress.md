@@ -2,9 +2,9 @@
 
 ## Current State
 
-**Last Updated:** 2026-10-11 late evening (local)
-**Session:** pi (offload-rooted, `~/repos/offload`) · review surface: sideshow `A6EP5Tpv46g` — "PhotosExport — friendly version" (localhost:8228)
-**Active Feature:** Offload v1 (family beta) — one-button Mac app: iPhone → USB → offload to a destination folder
+**Last Updated:** 2026-12-14 14:04 (local)
+**Session:** pi (offload-rooted, `~/repos/offload`) · review surface: tldraw board "MVP 1" — 5-step wizard redesign
+**Active Feature:** Offload v1 (family beta) — Mac app: iPhone → USB → offload to a destination folder; 5-step wizard
 **Iteration mode:** alpha implements (coms peer on the coms-net hub) → pi-main verifies (build + screenshots + diff) → commits → acks next brief
 
 ## Status
@@ -23,6 +23,7 @@
 
 ### In flight
 
+- [ ] **Next: implement the deletion functionality** — the Step 5 button "Delete" removes the copied files from the iPhone (the button is grey in the current build). Research the ImageCaptureCore delete API first; see "What's Next" in `agents/progress-5step-redesign.md`.
 - [x] **IC2: real iPhone download COMPLETE (`c664a5a`)** — per-item `ICCameraFile.requestDownload(options:completion:)`, sequential AsyncStream drive loop (late completions discarded, zero continuation misuse); selection: last-10 = 10 most-recent-by-captureDate (documented deviation, device path), years = captureDate-in-year, audio filtered, no-date items skipped; same event stream (screens 6–7 unchanged); 3-way call site (device → engine → mock, Q15 precedence); -9943 locked phone → clean cancel. **LIVE-VERIFIED by user: phone → `<picked>/Offload` through all 7 screens.**
 - [x] README quickstart + dev commands + troubleshooting (`61a8468`) — stale-bundle lesson documented: after code changes re-run `sh scripts/make-app.sh`
 
@@ -31,6 +32,7 @@
 - [x] **APP1: in-app device-mode toggle COMPLETE (`8310827`)** — "My iPhone (real transfer)" picker on screen 3, persisted (UserDefaults offload.deviceMode), env > pref > demo resolution (OFFLOAD_DEVICE set-not-real forces demo); verified via lsof ImageCaptureCore.loctable discriminator (demo=0, pref-real=1, env-off=0); user acceptance pending. Platform lessons: two same-named Offload processes break GUI steering (AXPress/keystroke dead — use single-instance + relaunch); ICC-loctable lsof = headless real-mode marker.
 - [x] **APP1.1: build identity in the footer COMPLETE (`548c2b9`+`6c9d2f7`+`ff81a39`)** — 'Offload 0.1.1 · <commit>' every screen; stamped into the BUNDLE plist by make-app.sh (sources plist deliberately key-free: the other agent in this tree reverts Info.plist on contact — twice-caught, 16:29 + 16:31); make-dmg reads version from the bundle → filename can't drift. User-verified footer. Lessons: DMG-installed copies carry quarantine (CLI exec = windowless run, `open`/double-click fine); keystroke automation unsafe while the user is active on a second display (no more auto-typing; hand live checks to the user).
 - [x] **Release v0.1.1 PUBLISHED (public, Latest)** — user live-accepted APP1 ("works as expected"): installed-app toggle → phone → real export. https://github.com/MaksimZinovev/offload/releases/tag/v0.1.1 (936K DMG, hash-stamped 99e0298); stale pre-APP1 0.1.0 draft deleted. README install section now version-generic.
+- [x] **5-step wizard redesign COMPLETE** (commits `5b87ad9` … `9274e58` + the final label pass) — 5 steps (Connect device, Select files, Select destination, Export files, Delete files), real phone as the default, real copy verified by the user on the phone, cancel with a result dialog, skip of the already copied photos. The full log is `agents/progress-5step-redesign.md`; the decisions are Q20–Q27 in `agents/wizard-skeleton-grilling.md`.
 ### Open design questions / side-quests
 
 - [ ] **Fiction→real bridge**: estimate lines still show fictional `yearCounts` (18,976 etc.) — real numbers only appear at Copying; bridge = real library counts in the UI (needs an analysis step design; on-device counts now live via DeviceSource)

@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-14 13:54
+**Last Updated:** 2026-12-14 14:04
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Wizard redesign, 7 steps → 5 steps (source: `offload.tldraw`, page "MVP 1", frames "Step 1" … "Step 5")
 
@@ -17,16 +17,14 @@
 
 ### What's In Progress
 
-- [ ] Team work: pi-main orchestrates, `alpha` implements. Status: M1 accepted and committed. The user restarts Alpha with a fresh session; pi-main briefs the new Alpha for M2–M6.
-  - Details: after the restart, pi-main sends a self-contained brief (Q20–Q27, rules, plan, reporting protocol).
+- [x] Team work complete: pi-main orchestrated, `alpha` implemented M1–M6, M4.5 and M5.1. No milestone is open.
   - Blockers: none
 
 ### What's Next
 
-1. The user restarts Alpha. pi-main briefs the new Alpha (M2–M6).
-2. Epic A (chrome): M2 `WizardShell`.
-3. Epic B (screens): M3 Step 1, M4 Steps 2 and 3, M5 Step 4, M6 Step 5.
-4. Final verification: `swift build`, `sh scripts/make-app.sh`, diff review against Q20–Q27, then the user clicks through all 5 steps.
+1. **Implement the deletion functionality** (the next step): the Step 5 button "Delete" removes the copied files from the iPhone. Research first: the ImageCaptureCore delete API (the SDK declares `ICDeleteResult` and `ICDeleteError`, macOS 10.15 or later, see `ICCameraDevice.h`); the delete needs a design for the confirmation and the result. Record the decisions in `agents/wizard-skeleton-grilling.md` before the implementation.
+2. Known limits to decide: in real mode, "total size" and "date range" show "…" (not computed from the phone); the "skip already copied" rule is in the phone path only (not in the Mac Photos library path).
+3. A new package for the family (DMG) with the 5-step flow.
 
 ### Milestone log
 
@@ -43,7 +41,7 @@
 - **M5 accepted**: `ExportProgressView.swift` (Step 4): body "Export selected files"; Ready = "Export" + the stop message when the last copy stopped (`lastRunError`); Copying = "Copied N of M" + hourglass, progress bar, "about N minutes left", Cancel (confirm first); Complete = "Copied M of M", full bar, "Copied to <destination> · 0 problems" (or "· N files not copied"), "Reveal in Finder". `WizardModel.lastRunError` (locked phone: "The copy stopped: the phone is locked. Unlock it, then press Export again."; other: "The copy stopped. Press Export to try again."). Shell: the footer primary on Step 4 is "Continue", hidden during the copy and enabled only when the copy is complete (the temporary footer Export is gone). Verified by `swift build` and code review; the real copy is part of the user's click-through.
 - **M5.1 accepted (user-verified on the phone)**: Step 4 "Cancel" stops the copy at once (the task cancel + `ICCameraDevice.cancelDownload()` on the device path; the header documents the method at `ICCameraDevice.h` lines 243–246) and then shows the dialog "The copy stopped. N of M photos copied." with "OK"; the app stays on Step 4; the confirm-first dialog is gone. "Export" again skips the photos that are already in the destination folder (`DeviceSource.download`: same-name file exists → counted as done, no new download, not a failure).
 - **M6 accepted**: `SummaryView.swift` renamed to `ConfirmView.swift` (struct `ConfirmView`; the shell's `.confirm` route uses it). Step 5 body: "Delete exported files from iPhone?"; "Delete" grey (disabled) with the note "Available in a later version"; "Deleted 0 of N" with an empty bar (N = the selection count); the destination path on the right (home-relative); "Reveal in Finder" works; no Cancel. Footer on Step 5: "Back", "Quit" (closes the app), "Export more" (the old "Start again": `resetForNewRun()`). The old summary content is removed. User decisions of 2026-12-14 for this screen: all three footer buttons work; the Deleted line is honest (0 of N); Reveal works.
-- **Final state**: all 6 milestones + M4.5 + M5.1 are committed. The final click-through by the user is the last open item.
+- **Final result (2026-12-14)**: the user clicked through all 5 steps with the phone on build `9274e58` — "works as expected". Alpha's label pass is included: step titles "Connect device", "Select files", "Select destination", "Export files", "Delete files"; checklist item 5 "Delete files from iPhone".
 
 ## Plan — 2 epics, 6 milestones
 
@@ -103,8 +101,8 @@ One milestone at a time. Each milestone ends with a report: "CPn done: what chan
 - [x] Build baseline: `swift build` → "Build complete!" at `c9ff77c`
 - [x] Bundle baseline: `sh scripts/make-app.sh` → "bundle ready at .build/Offload.app"
 - [x] Build after M1 and its fix: `swift build` → "Build complete!" (pi-main's own run, 2026-12-13 19:56)
-- [ ] Final `swift build` and `sh scripts/make-app.sh` after M6
-- [ ] Manual verification by the user: all 5 steps with the phone
+- [x] Final `swift build` and `sh scripts/make-app.sh` after M6 (pi-main's run, 2026-12-14 13:54, green)
+- [x] Manual verification by the user: all 5 steps with the phone (2026-12-14, "works as expected")
 
 ## Notes for Next Session
 
