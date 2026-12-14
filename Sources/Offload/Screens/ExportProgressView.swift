@@ -7,7 +7,6 @@ import PhotosExportCore
 /// complete (result line + Reveal in Finder). No grey buttons.
 struct ExportProgressView: View {
     @ObservedObject var model: WizardModel
-    @State private var showCancelConfirm = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -21,6 +20,25 @@ struct ExportProgressView: View {
                 finishedState(summary)
             }
         }
+        .alert(cancelDialogTitle, isPresented: cancelDialogShown) {
+            Button("OK") { model.acknowledgeCancel() }
+        }
+    }
+
+    /// Step 4's cancel-result dialog (M5.1): "The copy stopped. N of M
+    /// photos copied." — N the count at cancel time ("1 photo" when one);
+    /// OK returns to the clean ready state.
+    private var cancelDialogShown: Binding<Bool> {
+        Binding(
+            get: { model.cancelResult != nil && !model.runInProgress },
+            set: { if !$0 { model.acknowledgeCancel() } }
+        )
+    }
+
+    private var cancelDialogTitle: String {
+        guard let result = model.cancelResult else { return "" }
+        let photos = result.done == 1 ? "1 photo" : "\(result.done.formatted()) photos"
+        return "The copy stopped. \(photos) of \(result.total.formatted()) copied."
     }
 
     /// Ready: the Export button; the copy starts only on this press.
@@ -33,8 +51,8 @@ struct ExportProgressView: View {
         }
     }
 
-    /// Copying: count + hourglass, bar, remaining-time line, Cancel
-    /// (confirm first; cancel returns to Ready).
+    /// Copying: count + hourglass, bar, remaining-time line, Cancel —
+    /// the stop is immediate (M5.1), no confirm dialog.
     private func runningState(done: Int, total: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
@@ -44,16 +62,7 @@ struct ExportProgressView: View {
             .accessibilityElement(children: .combine)
             ProgressView(value: total > 0 ? Double(done) / Double(total) : 0)
             Text(remainingLabel(done: done, total: total))
-            Button("Cancel", role: .destructive) { showCancelConfirm = true }
-        }
-        .confirmationDialog(
-            "Cancel the copy?",
-            isPresented: $showCancelConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Stop copying and go back", role: .destructive) {
-                model.cancelExport()
-            }
+            Button("Cancel", role: .destructive) { model.cancelExport() }
         }
     }
 

@@ -47,6 +47,10 @@ final class WizardModel: ObservableObject {
     /// Why the last copy stopped (or nil): shown on Step 4's ready state.
     /// Cleared at each start and by "Start again".
     @Published private(set) var lastRunError: String?
+    /// Cancel-result capture (M5.1): the progress counts at the moment the
+    /// user cancelled — the Step 4 dialog reads "N of M copied". Cleared by
+    /// the dialog's OK and at each start (and by "Start again").
+    @Published private(set) var cancelResult: (done: Int, total: Int)?
     /// The estimate frozen at run start (FB1.1) — the progress ETA reads
     /// this, not the live scope walk (no O(n²) main-thread re-walk per
     /// transfer tick, and no live-count drift mid-run).
@@ -301,6 +305,7 @@ final class WizardModel: ObservableObject {
     func startExport() {
         guard case .idle = run, scopeTotal > 0, let exportBase = exportTargetURL else { return }
         lastRunError = nil
+        cancelResult = nil
         // Q-D: the destination folder exists before any engine runs (the
         // default ~/Pictures/Offload and Browse picks alike). Non-fatal: a
         // failure shows up as per-file errors in the summary, never a crash.
@@ -368,8 +373,23 @@ final class WizardModel: ObservableObject {
         }
     }
 
+    /// "Cancel" (M5.1): stop at once — the task cancel plus, on the device
+    /// path, the ICC transfer abort (the mock keeps the task cancel only).
+    /// Not an error: lastRunError stays nil (the catch's Task.isCancelled
+    /// rule); the counts at this moment feed the Step 4 result dialog.
     func cancelExport() {
+        if case .running(let done, let total) = run {
+            cancelResult = (done, total)
+        }
         exportTask?.cancel()
+        if usesRealDevice, let source = deviceSource {
+            source.cancelDownload()
+        }
+    }
+
+    /// The result dialog's OK: the ready state is clean again.
+    func acknowledgeCancel() {
+        cancelResult = nil
     }
 
     private func handleEvent(_ event: ExportEvent) {
@@ -404,6 +424,7 @@ final class WizardModel: ObservableObject {
         exportTask?.cancel()
         run = .idle
         lastRunError = nil
+        cancelResult = nil
         latestSelected = true
         selectedYears = []
         destination = Self.defaultDestination

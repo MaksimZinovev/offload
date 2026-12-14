@@ -252,6 +252,15 @@ final class DeviceSource: NSObject, ObservableObject {
         for (index, prepared) in preparedItems.enumerated() {
             try Task.checkCancellation()
             try FileManager.default.createDirectory(at: prepared.directory, withIntermediateDirectories: true)
+            // M5.1 skip-existing: a same-name file already in the year/month
+            // folder is done — no second download, the progress event
+            // advances, never a failure (a rerun copies only what is missing).
+            if let name = prepared.file.name, !name.isEmpty,
+               FileManager.default.fileExists(atPath: prepared.directory.appendingPathComponent(name).path) {
+                exportedCount += 1
+                onEvent(.assetExported(index: index, total: preparedItems.count, isVideo: prepared.isVideo))
+                continue
+            }
             // Overwrite left off: rerun collisions surface as logged failures,
             // not silent overwrites (incremental mode is a later slice).
             _ = prepared.file.requestDownload(
@@ -300,6 +309,14 @@ final class DeviceSource: NSObject, ObservableObject {
     }
 
     // MARK: - Selection count (FB1: real numbers on the estimate line)
+
+    /// Mid-run stop (M5.1): tells the phone to abort the transfer in flight
+    /// (ICCameraDevice.cancelDownload per the SDK header); the task-level
+    /// cancel stays the model's side. No-op without a camera/session.
+    func cancelDownload() {
+        guard let camera, camera.hasOpenSession else { return }
+        camera.cancelDownload()
+    }
 
     /// Live-catalog count for a screen-5 selection — the estimator-side
     /// mirror of the IC2 download prep (same walk: photo/video media only,
