@@ -3,3 +3,4 @@
 .pi/
 .build/
 dist/
+.ck/
