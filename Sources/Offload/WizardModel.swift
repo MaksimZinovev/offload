@@ -42,7 +42,7 @@ final class WizardModel: ObservableObject {
     @Published private(set) var selectedYears: Set<Int> = []
     /// No UI on the mockup's checkbox screen (the 10/50/100/All chips were
     /// dropped); kept per confirmed plan for the real-ops count cap.
-    @Published private(set) var exportCount: Int? = 10
+    @Published private(set) var exportCount: Int? = WizardModel.recentPhotosLimit
     @Published private(set) var run: RunState = .idle
     /// Why the last copy stopped (or nil): shown on Step 4's ready state.
     /// Cleared at each start and by "Start again".
@@ -71,6 +71,9 @@ final class WizardModel: ObservableObject {
     @Published private(set) var deleteState: DeleteState = .idle
     /// Short failure text for the deletion, in the lastRunError style.
     @Published private(set) var lastDeleteError: String?  // set by deletion events (M8 renders)
+    /// The per-photo short reasons of the deletion's not-deleted files —
+    /// the Step 5 result groups them (empty until a deletion finishes).
+    @Published private(set) var notDeletedReasons: [String] = []
 
     private var deleteTask: Task<Void, Never>?
 
@@ -78,6 +81,9 @@ final class WizardModel: ObservableObject {
     /// whole-device total the Summary shows.
     static let yearCounts: [Int: Int] = [2026: 4_812, 2025: 11_234, 2024: 18_976, 2023: 27_517]
     static let currentYear = 2026
+
+    /// TEMPORARY: 2 for the phone test; the release value is 10.
+    static let recentPhotosLimit = 2
 
     // MARK: - Device mode (Q22: real phone always; OFFLOAD_DEVICE forces demo)
 
@@ -233,10 +239,10 @@ final class WizardModel: ObservableObject {
     var scopeTotal: Int {
         if usesRealDevice, let source = deviceSource {
             return source.selectionCount(
-                for: latestSelected ? DeviceSelection.latest(exportCount ?? 10) : .years(selectedYears.sorted())
+                for: latestSelected ? DeviceSelection.latest(exportCount ?? Self.recentPhotosLimit) : .years(selectedYears.sorted())
             )
         }
-        return (latestSelected ? 10 : 0) + selectedYears.reduce(0) { $0 + (Self.yearCounts[$1] ?? 0) }
+        return (latestSelected ? Self.recentPhotosLimit : 0) + selectedYears.reduce(0) { $0 + (Self.yearCounts[$1] ?? 0) }
     }
 
     /// ~540 photos/min, rounded up — the transfer-rate fiction stays for
@@ -271,6 +277,13 @@ final class WizardModel: ObservableObject {
         return usesRealDevice || !Self.usesRealEngine
     }
 
+    /// The deletion is running (Q32: no Cancel — Step 5's footer is inert
+    /// while it lasts).
+    var deleteInProgress: Bool {
+        if case .running = deleteState { return true }
+        return false
+    }
+
     /// Step 4's ready state (Q21): idle and the selection feeds a copy.
     var readyToExport: Bool {
         if case .idle = run { return scopeTotal > 0 }
@@ -279,14 +292,18 @@ final class WizardModel: ObservableObject {
 
     /// The five Status ticks (Q-E, one place): 1 cable connected (green or
     /// yellow — locked counts), 2/3 the user moved past those steps this
-    /// run, 4 the copy finished, 5 never in the MVP (delete is inert).
+    /// run, 4 the copy finished, 5 the deletion finished with no failures.
     var checklistDone: [Bool] {
+        var deleteDone = false
+        if case let .finished(deleted, notDeleted) = deleteState {
+            deleteDone = notDeleted == 0 && deleted > 0
+        }
         return [
             deviceConnected,
             highestStep.rawValue > Step.photos.rawValue,
             highestStep.rawValue > Step.destination.rawValue,
             copyDone,
-            false,
+            deleteDone,
         ]
     }
 
@@ -376,7 +393,7 @@ final class WizardModel: ObservableObject {
                 let summary: ExportSummary
                 if usesRealDevice, let source = deviceSource {
                     summary = try await source.download(
-                        selection: latestSelected ? DeviceSelection.latest(exportCount ?? 10) : .years(selectedYears.sorted()),
+                        selection: latestSelected ? DeviceSelection.latest(exportCount ?? Self.recentPhotosLimit) : .years(selectedYears.sorted()),
                         target: exportBase
                     ) { [weak self] event in
                         self?.handleEvent(event)
@@ -489,6 +506,7 @@ final class WizardModel: ObservableObject {
             deleteState = .running(done: done, total: total)
         case .finished(let deleted, let notDeleted):
             deleteState = .finished(deleted: deleted.count, notDeleted: notDeleted.count)
+            notDeletedReasons = notDeleted.map(\.reason)
         case .failed(let reason):
             lastDeleteError = reason
             deleteState = .idle
@@ -508,6 +526,7 @@ final class WizardModel: ObservableObject {
         copiedFiles = []
         deleteState = .idle
         lastDeleteError = nil
+        notDeletedReasons = []
         latestSelected = true
         selectedYears = []
         destination = Self.defaultDestination

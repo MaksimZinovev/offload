@@ -286,7 +286,11 @@ struct WizardShell: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(!nextEnabled)
             }
-        }.overlay(alignment: .leading) {
+        }
+        // Q32: Step 5's footer (Back/Quit/Export more) is inert while the
+        // deletion runs — a mid-run reset would leave wrong state.
+        .disabled(model.deleteInProgress)
+        .overlay(alignment: .leading) {
             Text(buildInfo)
                 .font(.system(size: 9).monospaced())
                 .foregroundStyle(.tertiary)

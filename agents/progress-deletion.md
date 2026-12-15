@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-15 14:10
+**Last Updated:** 2026-12-15 13:40
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Step 5 "Delete" — delete from the iPhone the photos that the app copied to the destination folder (the button is grey in build `5454f1d` and later)
 

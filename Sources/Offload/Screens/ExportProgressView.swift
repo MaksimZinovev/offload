@@ -5,6 +5,9 @@ import PhotosExportCore
 /// Step 4 (Q21): "Export" starts the copy; one live control set per state —
 /// ready (+ the stop reason when the last run died), copying (bar + Cancel),
 /// complete (result line + Reveal in Finder). No grey buttons.
+/// Pacing note (M8 checkpoint 0): the mock's tick count scales with the
+/// selection — with the temporary recentPhotosLimit = 2 a demo copy is
+/// ~0.7 s; the same constant restores the ~3.5 s "last 10" pacing at value 10.
 struct ExportProgressView: View {
     @ObservedObject var model: WizardModel
 
