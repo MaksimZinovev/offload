@@ -54,7 +54,7 @@ fi
 COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo nobuildinfo)
 PLIST="$APP/Contents/Info.plist"
 plutil -replace OffloadCommitHash -string "$COMMIT" "$PLIST"
-plutil -replace CFBundleShortVersionString -string "0.1.1" "$PLIST"
+plutil -replace CFBundleShortVersionString -string "0.2.0" "$PLIST"
 plutil -replace CFBundleVersion -string "1" "$PLIST"
 
 echo "make-app: bundle ready at $APP (build: $COMMIT)"

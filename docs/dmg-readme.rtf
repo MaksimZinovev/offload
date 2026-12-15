@@ -1,39 +1,43 @@
-{\rtf1\ansi\ansicpg1252\deff0
-{\fonttbl{\f0\fswiss\fcharset0 Helvetica;}}
-\margl1440\margr1440\margt1440\margb1440
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica-Light;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
 
-\pard\sb100\sa200\f0\fs36\b Offload\par
-
-\pard\sa200\fs22\b0
-Copies the photos and videos you pick from your iPhone to this Mac, organized in Year/Month folders.\par
-Keeps the camera's original filenames; Live Photo pairs (photo + .mov) travel together.\par
-Nothing is ever deleted from your phone.\par
-
-\pard\sb100\sa200\fs26\b Getting started\par
-
-\pard\sa200\fs22\b0
-1. Drag Offload.app to your Applications folder.\par
-2. Launch it, pick a folder, choose photos, export. Files land inside an "Offload" subfolder of the folder you picked.\par
-
-\pard\sb100\sa200\fs26\b If macOS blocks the first launch\par
-
-\pard\sa200\fs22\b0
-The beta is not notarized, so Gatekeeper may refuse it. Right-click Offload.app, choose Open, then Open again in the dialog.\par
-If it still refuses, run this once in Terminal (point it at wherever the app is):\par
-
-\pard\li1440\sa200\f1\fs20
-xattr -dr com.apple.quarantine /path/to/Offload.app\par
-
-\pard\sb100\sa200\fs26\b Exporting from your iPhone\par
-
-\pard\sa200\fs22\b0
-Plug the phone in and keep it unlocked; approve the trust prompt if one appears. Downloads run one file at a time; leave the app open until the summary screen.\par
-
-\pard\sb100\sa200\fs26\b Beta note\par
-
-\pard\sa200\fs22\b0
-Double-clicking the app currently starts with a built-in demo device. To transfer from your real iPhone today, run this instead:\par
-
-\pard\li1440\sa200\f1\fs20
-OFFLOAD_DEVICE=real /Applications/Offload.app/Contents/MacOS/Offload\par
+\f0\fs24 \cf0 Offload\
+\
+What the app does\
+\
+Offload copies the photos and videos you select from your iPhone to a\
+folder on the Mac. The photos go into year/month folders inside the\
+folder. The app keeps the original file names; a Live Photo (photo + .mov)\
+travels as a pair.\
+\
+Getting started\
+\
+Drag Offload.app to the Applications folder and start it. The app walks\
+you through 5 steps: Connect device, Select files, Select destination,\
+Export files, Delete files.\
+\
+The deletion\
+\
+The app deletes photos from the iPhone only when you press "Delete" on\
+Step 5 and confirm. It deletes only photos that have a copy in the folder\
+with the same size. The deleted photos stay in "Recently Deleted" on the\
+iPhone for 30 days.\
+\
+If macOS blocks the first launch\
+\
+The beta is not notarized, so Gatekeeper may refuse it. Right-click\
+Offload.app, choose Open, then Open again in the dialog.\
+\
+If it still refuses, run this once in Terminal (point it at wherever the\
+app is):\
+\
+xattr -dr com.apple.quarantine /path/to/Offload.app\
+\
+Exporting from your iPhone\
+\
+Plug the phone in with the USB cable and unlock it. If the phone asks,\
+tap Trust.\
 }

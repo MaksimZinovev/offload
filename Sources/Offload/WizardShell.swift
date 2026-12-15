@@ -142,14 +142,15 @@ struct WizardShell: View {
                 row("total size", "…")
                 row("date range", "…")
                 row("estimated export time",
-                    countsKnown ? "\(WizardModel.exportMinutes(for: model.devicePhotoCount)) mins" : "…")
+                    countsKnown ? WizardModel.minutesText(
+                        WizardModel.exportMinutes(for: model.devicePhotoCount)) : "…")
             } else {
                 row("photos", WizardModel.devicePhotos.formatted())
                 row("videos", WizardModel.deviceVideos.formatted())
                 row("total size", "\(WizardModel.deviceSizeGB) GB")
                 row("date range",
                     "\(String(WizardModel.deviceYearRange.lowerBound))–\(String(WizardModel.deviceYearRange.upperBound))")
-                row("estimated export time", "\(WizardModel.deviceExportMinutes) mins")
+                row("estimated export time", WizardModel.minutesText(WizardModel.deviceExportMinutes))
             }
         }
         .accessibilityElement(children: .combine)
@@ -167,7 +168,7 @@ struct WizardShell: View {
             row("total size", "…")
             row("date range", selectedRangeText)
             row("estimated export time",
-                model.scopeTotal > 0 ? "\(model.estimatedMinutes) mins" : "…")
+                model.scopeTotal > 0 ? WizardModel.minutesText(model.estimatedMinutes) : "…")
             row("destination folder",
                 model.destination.map { WizardModel.homeRelativePath($0) } ?? "…")
         }
@@ -318,7 +319,7 @@ struct WizardShell: View {
         }
     }
 
-    /// Always-visible build identity ("Offload 0.1.1 · a1b2c3d"); "dev" in
+    /// Always-visible build identity ("Offload 0.2.0 · a1b2c3d"); "dev" in
     /// unbundled swift-run launches (make-app.sh stamps the real values into
     /// the bundle's Info.plist after assembly). Answers "which build is this?".
     private var buildInfo: String {

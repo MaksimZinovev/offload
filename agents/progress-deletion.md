@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-15 13:41
+**Last Updated:** 2026-12-15 13:50
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Step 5 "Delete" — delete from the iPhone the photos that the app copied to the destination folder (the button is grey in build `5454f1d` and later)
 
@@ -28,7 +28,9 @@
 
 ### What's In Progress
 
-- Nothing. The deletion functionality is complete.
+- [ ] **Release 0.2.0** (the user's request of 2026-12-15: a new package; the fix "1 min" in the same release).
+  - Details: M10 (Alpha) is accepted: the text form "1 min" / "N mins" (`WizardModel.minutesText`); the version 0.2.0 in `scripts/make-app.sh`; the README checked statement by statement against the current app; `docs/dmg-readme.rtf` rewritten for the current app. pi-main removed one sentence that was a promise without a test ("the app needs the unlocked phone only for the first connection") from the README and the Read Me. The package is `dist/Offload-0.2.0.dmg`.
+  - Next: the commit, the package again (so that the footer shows the commit of the release), the install test by the user, the tag `v0.2.0`, the GitHub release.
   - Blockers: none
 
 ### What's Next
@@ -55,7 +57,8 @@
 
 ## Files Modified This Session
 
-- `agents/wizard-skeleton-grilling.md` - decisions Q28–Q31
+- `agents/wizard-skeleton-grilling.md` - decisions Q28–Q34; the headings are questions; the records Q20, Q21, Q23, Q26, Q27 and Q31 have their current state (2026-12-15)
+- `README.md`, `docs/dmg-readme.rtf`, `scripts/make-app.sh`, `Sources/Offload/WizardModel.swift`, `Sources/Offload/WizardShell.swift` - the release 0.2.0 texts (M10)
 
 ## Evidence of Completion
 

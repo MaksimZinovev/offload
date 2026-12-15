@@ -253,6 +253,11 @@ final class WizardModel: ObservableObject {
         max(1, Int((Double(photos) / 540).rounded(.up)))
     }
 
+    /// "1 min" for one minute, "N mins" for more — one place for the app.
+    static func minutesText(_ minutes: Int) -> String {
+        minutes == 1 ? "1 min" : "\(minutes) mins"
+    }
+
     // MARK: - Step 4 run-state helpers (the Status ticks and footer gates)
 
     /// The copy is running (Q21/Q-B: Step 4 hides its idle controls).

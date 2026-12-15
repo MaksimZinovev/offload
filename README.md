@@ -16,10 +16,10 @@ ImageCaptureCore.
 
 ## Status
 
-**Family beta.** SwiftUI wizard (7 screens), real engine and real device IO
-behind feature flags; a demo/mock mode is the default so you can explore the
-whole flow without touching anything real. User-verified end to end (2026-10-11):
-real iPhone → folder transfer + real Mac-library export.
+**Family beta.** SwiftUI wizard (5 steps); the real iPhone is the default
+photo source, the Mac-Photos-library engine stays behind
+`OFFLOAD_ENGINE=real`. User-verified end to end: real iPhone → folder
+transfer (2026-10-11), phone deletion with confirmation (2026-12-15).
 
 ## Install (beta DMG)
 
@@ -45,8 +45,9 @@ works.
    then **hold Control and click** it (or right-click) and choose **Open**.
 8. A Gatekeeper dialog appears (“…can't verify…”). Click **Open** again.
    You only have to do this once — every later launch opens normally.
-9. The app starts in **demo mode**: a pretend phone with sample photos, so
-   you can safely click through all 7 screens before touching real data.
+9. The app starts in the **real-device mode**: it looks for a connected
+   iPhone. Without a phone nothing is copied — walking the 5 steps touches
+   no file. Demo mode: see "Demo mode" under Quickstart.
 
 If a launch is still blocked after step 8, paste this one line into
 Terminal (Applications → Utilities → Terminal) and press Return — then
@@ -58,7 +59,7 @@ xattr -dr com.apple.quarantine /Applications/Offload.app
 
 The same instructions ship inside the DMG as **“Read Me.rtf”**.
 
-The current release is tagged **v0.1.1** — see “What's new in 0.1.1” on
+The current release is tagged **v0.2.0** — see “What's new in 0.2.0” on
 its release page for what changed.
 
 ### Building the installer yourself (developer path)
@@ -72,33 +73,35 @@ sh scripts/make-dmg.sh    # -> dist/Offload-<version>.dmg (app + Read Me.rtf, ad
 **Requirements:** macOS 13+ · Swift 6 toolchain (Xcode or Command Line
 Tools) · for real iPhone import: an iPhone + USB cable.
 
-### Demo mode (default — no device, no library touched)
+### Demo mode (`OFFLOAD_DEVICE=off` — no device, no library touched)
 
 ```sh
-swift run
+OFFLOAD_DEVICE=off swift run
 ```
 
-Walk the whole 7-screen wizard against simulated data. A "Connected - test
-it" button on step 3 simulates plugging in the phone.
+Walk the whole 5-step wizard against simulated data: a pretend phone with
+sample photos, a simulated copy and a simulated deletion.
 
 ### Real iPhone import (the product)
 
-Open the installed app and pick **My iPhone (real transfer)** on the
-Connect-device step — the choice persists across restarts, and demo mode is
-one toggle away. Terminal is not required; the env way also works:
+The installed app already runs the real transfer: the iPhone is the
+default photo source, and there is no in-app switch. From Terminal it
+works the same way:
 
 ```sh
 sh scripts/make-app.sh                                  # build + assemble .build/Offload.app
-OFFLOAD_DEVICE=real .build/Offload.app/Contents/MacOS/Offload
+.build/Offload.app/Contents/MacOS/Offload
 ```
 
-- Keep the phone **unlocked and plugged in**; trust the prompts on the phone.
+- Plug the phone in with the USB cable; if the phone asks, tap **Trust**.
 - "The last 10 photos" = the 10 newest on the phone; year checkboxes filter
   by capture date.
-- Exports land at `<picked-folder>/Offload/YYYY/MM/` with the camera's
-  native filenames (Live Photo jpg+mov pairs stay together).
-- Failed transfers are logged, never silently skipped: `<target>/export_errors.log`
-  (only written when something failed).
+- The default folder is `~/Pictures/Offload` ("Browse" replaces it). Files
+  land in `year/month` folders inside the folder you picked, with the
+  camera's native filenames (Live Photo pairs — photo + .mov — stay
+  together).
+- Failed transfers are logged, never silently skipped:
+  `<picked-folder>/export_errors.log` (only written when something failed).
 
 ### Real export from the Mac's Photos library
 
@@ -108,7 +111,7 @@ OFFLOAD_ENGINE=real OFFLOAD_DEVICE=off .build/Offload.app/Contents/MacOS/Offload
 ```
 
 Reads the **system photo library** (the one designated in
-Photos → Settings → General). Exports at `<picked-folder>/Offload/YYYY/MM/`.
+Photos → Settings → General). Exports in `year/month` folders inside the folder you picked.
 
 ## Development commands
 
@@ -131,9 +134,10 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
 
 ## Troubleshooting
 
-- **Step 1 says "none" though the phone is connected** — is the phone
-  unlocked? A locked phone still lists, but won't transfer
-  (`-9943 "Please unlock"`). Also: launch the **bundle binary**, not a stale
+- **Step 1 says "none" though the phone is connected** — the first
+  connection needs the handshake: unlock the phone and tap **Trust** if it
+  asks (`-9943 "Please unlock"` marks that state). Also: launch the
+  **bundle binary**, not a stale
   copy — after code changes re-run `sh scripts/make-app.sh`.
 - **Real library mode exports 0, no prompt** — a bare (non-bundle) binary
   gets PhotoKit "authorized-but-empty" silently; always launch via
