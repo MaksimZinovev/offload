@@ -73,4 +73,40 @@ enum MockEngine {
             errorLogURL: errorLogURL
         )
     }
+
+    // MARK: - Deletion simulation (Q29 — same pattern as the mock copy)
+
+    /// The demo copy's "copied files": fabricated names, with no real files
+    /// on disk, and the sizes stay fictional — the demo never runs the
+    /// real Q28 check.
+    static func simulatedCopiedFiles(displayTotal: Int) -> [CopiedFile] {
+        (1...max(displayTotal, 0)).map { index -> CopiedFile in
+            let name = String(format: "demo_photo_%04d.jpg", index)
+            return CopiedFile(
+                phoneName: name,
+                folderURL: demoFolderURL.appendingPathComponent(name),
+                folderSize: 800_000
+            )
+        }
+    }
+
+    /// The demo deletion: the same event stream as the device path, about
+    /// 0.1 s per photo with the whole run capped at 2 s, every photo
+    /// deleting. No ImageCaptureCore anywhere.
+    static func simulatedDeletion(_ copied: [CopiedFile]) -> AsyncStream<DeleteEvent> {
+        AsyncStream { continuation in
+            let task = Task {
+                let interval = copied.isEmpty ? 0 : min(0.1, 2.0 / Double(copied.count))
+                continuation.yield(.started(total: copied.count))
+                for index in copied.indices {
+                    try? await Task.sleep(for: .seconds(interval))
+                    if Task.isCancelled { return }
+                    continuation.yield(.progress(done: index + 1, total: copied.count))
+                }
+                continuation.yield(.finished(deleted: copied.map(\.phoneName), notDeleted: []))
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }

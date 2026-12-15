@@ -36,6 +36,11 @@ final class DeviceSource: NSObject, ObservableObject {
 
     private var browser: ICDeviceBrowser?
     private var camera: ICCameraDevice?
+    /// Photos of the current copy that have their folder copy on disk
+    /// (downloaded or skip-existing M5.1). Failed files never join. The
+    /// wizard reads it when the copy ends — complete or stopped, so a run
+    /// stopped early still delivers the files done before the stop (IC3).
+    private(set) var copiedFiles: [CopiedFile] = []
     /// Set by the last session-open error (ICC -9943); cleared by a clean
     /// open, a removal, or stop(). Read only in publishSnapshot.
     private var sessionLocked = false
@@ -45,6 +50,18 @@ final class DeviceSource: NSObject, ObservableObject {
     /// Locked-phone session-open retry (M4.5-a): alive only while the phone
     /// is connected and locked; unlock/removal/stop each kill it.
     private var lockRetryTimer: Timer?
+    // Delete state (IC3; Q32: ONE request per run, no cancel in this version).
+    private var deleteStream: AsyncStream<DeleteEvent>.Continuation?
+    /// Short reasons per phone file name, from the deleteFailed reports.
+    private var deleteFailReasons: [String: String] = [:]
+    /// The request's file names — the filter that keeps foreign catalog
+    /// removals from counting as deletion progress.
+    private var pendingDeleteNames: Set<String> = []
+    private var deleteRemovedCount = 0
+    private var deleteRequestedTotal = 0
+    /// The request's file list in order — the per-photo reasons report in
+    /// the order the user saw them (a Set's order would be arbitrary).
+    private var deleteRequestedNames: [String] = []
 
     private enum ItemKind { case photo, video, other }
 
@@ -108,6 +125,14 @@ final class DeviceSource: NSObject, ObservableObject {
         lockRetryTimer = nil
         downloadStream?.finish() // a run in progress aborts with its stream
         downloadStream = nil
+        // A mid-run unplug reports as a deletion failure (the same shape as
+        // the copy path); the phone-side request dies with the session.
+        if let deleteStream {
+            deleteStream.yield(.failed(reason: "The deletion stopped: the phone disconnected."))
+            deleteStream.finish()
+            self.deleteStream = nil
+        }
+        pendingDeleteNames = []
         publishSnapshot()
     }
 
@@ -199,6 +224,8 @@ final class DeviceSource: NSObject, ObservableObject {
             // locked-phone teardown) — throws into the wizard's catch.
             throw DeviceDownloadError.cameraUnavailable
         }
+        // A fresh copy rebuilds the delete candidate list from zero (IC3).
+        copiedFiles = []
 
         // Prep: photo/video media only (mediaFiles also carries audio);
         // missing creation date → skipped (never crashed, never attempted);
@@ -258,6 +285,10 @@ final class DeviceSource: NSObject, ObservableObject {
             if let name = prepared.file.name, !name.isEmpty,
                FileManager.default.fileExists(atPath: prepared.directory.appendingPathComponent(name).path) {
                 exportedCount += 1
+                // Skip-existing (M5.1) still means "the copy is on disk" —
+                // it joins the delete candidate list (IC3).
+                let url = prepared.directory.appendingPathComponent(name)
+                copiedFiles.append(CopiedFile(phoneName: name, folderURL: url, folderSize: Self.fileSize(at: url)))
                 onEvent(.assetExported(index: index, total: preparedItems.count, isVideo: prepared.isVideo))
                 continue
             }
@@ -292,6 +323,14 @@ final class DeviceSource: NSObject, ObservableObject {
                 }
             } else {
                 exportedCount += 1
+                // The downloaded copy joins the delete candidate list.
+                let savedName = result.saved ?? (prepared.file.name ?? "?")
+                let url = prepared.directory.appendingPathComponent(savedName)
+                copiedFiles.append(CopiedFile(
+                    phoneName: prepared.file.name ?? "?",
+                    folderURL: url,
+                    folderSize: Self.fileSize(at: url)
+                ))
                 onEvent(.assetExported(index: index, total: preparedItems.count, isVideo: prepared.isVideo))
             }
         }
@@ -350,6 +389,161 @@ final class DeviceSource: NSObject, ObservableObject {
             Task { @MainActor in body() }
         }
     }
+
+    /// Byte size on disk; 0 when the file vanished mid-run (honest: the Q28
+    /// delete check reads fresh attributes anyway at delete time).
+    private static func fileSize(at url: URL) -> Int {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attrs?[.size] as? UInt64).map(Int.init) ?? 0
+    }
+
+    // MARK: - Delete the copied photos (IC3; the screen work is M8)
+
+    /// Deletes from the phone the photos whose folder copy passed the Q28
+    /// check — ONE requestDeleteFiles call per run (Q32). Events mirror the
+    /// copy stream; the completion ends the stream even when didRemove
+    /// messages lag (M7.1 fact). Q32: no cancel in this version — the
+    /// confirmation dialog is the protection.
+    func deleteExported(_ copied: [CopiedFile]) -> AsyncStream<DeleteEvent> {
+        let (stream, continuation) = AsyncStream<DeleteEvent>.makeStream()
+        guard deleteStream == nil else {
+            // The model gates a second run; this only guards state drift.
+            continuation.yield(.failed(reason: "The deletion already runs."))
+            continuation.finish()
+            return stream
+        }
+        deleteStream = continuation
+        deleteFailReasons = [:]
+        pendingDeleteNames = []
+        deleteRemovedCount = 0
+        prepareDeleteRequest(copied, continuation: continuation)
+        return stream
+    }
+
+    /// Q28: the phone file is found in the CURRENT list by exact name
+    /// (exactly one match — zero or several is "not found on the phone"),
+    /// then its ICCameraFile.fileSize must equal the folder file's CURRENT
+    /// byte size. Copy-time references are never reused (Q32, M7.1 fact).
+    private func prepareDeleteRequest(
+        _ copied: [CopiedFile],
+        continuation: AsyncStream<DeleteEvent>.Continuation
+    ) {
+        guard let camera, camera.hasOpenSession, let mediaFiles = camera.mediaFiles else {
+            continuation.yield(.failed(reason: "The deletion stopped: the phone is not connected."))
+            continuation.finish()
+            deleteStream = nil
+            return
+        }
+        var byName: [String: [ICCameraFile]] = [:]
+        for item in mediaFiles {
+            if let file = item as? ICCameraFile {
+                byName[file.name ?? "", default: []].append(file)
+            }
+        }
+        var verified: [ICCameraFile] = []
+        var checkedOut: [NotDeletedFile] = []
+        for photo in copied {
+            let matches = byName[photo.phoneName] ?? []
+            guard matches.count == 1, let phoneFile = matches.first else {
+                checkedOut.append(NotDeletedFile(name: photo.phoneName, reason: "not found on the phone"))
+                continue
+            }
+            if Int(phoneFile.fileSize) == Self.fileSize(at: photo.folderURL) {
+                verified.append(phoneFile)
+            } else {
+                checkedOut.append(NotDeletedFile(name: photo.phoneName, reason: "the copy is not complete"))
+            }
+        }
+        continuation.yield(.started(total: verified.count))
+        guard !verified.isEmpty else {
+            // Everything failed the check: nothing leaves the app (Q28).
+            finishDelete(continuation: continuation, deleted: [], notDeleted: checkedOut)
+            return
+        }
+        deleteRequestedNames = verified.compactMap { $0.name }
+        pendingDeleteNames = Set(deleteRequestedNames)
+        deleteRequestedTotal = verified.count
+        _ = camera.requestDeleteFiles(
+            verified,
+            deleteFailed: { failures in
+                Self.onMain {
+                    for (reason, item) in failures {
+                        self.deleteFailReasons[item.name ?? ""] = Self.deleteReasonText(reason)
+                    }
+                }
+            },
+            completion: { result, error in
+                Self.onMain {
+                    self.finishDeleteRequest(
+                        result: result,
+                        error: error,
+                        checkedOut: checkedOut,
+                        continuation: continuation
+                    )
+                }
+            }
+        )
+    }
+
+    /// The completion is the authority for the end (Q32): the per-file
+    /// results decide, the deleteFailed reasons refine the texts, and the
+    /// completion error (a whole-run failure) backs the leftovers.
+    private func finishDeleteRequest(
+        result: [ICDeleteResult: [ICCameraItem]],
+        error: (any Error)?,
+        checkedOut: [NotDeletedFile],
+        continuation: AsyncStream<DeleteEvent>.Continuation
+    ) {
+        let deleted = (result[.successful] ?? []).compactMap { $0.name }
+        var reasons = deleteFailReasons
+        for item in result[.canceled] ?? [] {
+            if let name = item.name { reasons[name] = "the deletion was canceled" }
+        }
+        for item in result[.failed] ?? [] {
+            if let name = item.name { reasons[name] = reasons[name] ?? "the phone refused the deletion" }
+        }
+        let deletedNames = Set(deleted)
+        var notDeleted = checkedOut
+        for name in deleteRequestedNames where !deletedNames.contains(name) {
+            notDeleted.append(NotDeletedFile(
+                name: name,
+                reason: reasons[name]
+                    ?? error.map { ($0 as NSError).localizedDescription }
+                    ?? "the phone refused the deletion"
+            ))
+        }
+        finishDelete(continuation: continuation, deleted: deleted, notDeleted: notDeleted)
+    }
+
+
+    /// Close-out (Q32): counts go to the model, the phone counts refresh
+    /// the left panel, the stream closes. Late didRemove messages drop
+    /// harmlessly after the finish.
+    private func finishDelete(
+        continuation: AsyncStream<DeleteEvent>.Continuation,
+        deleted: [String],
+        notDeleted: [NotDeletedFile]
+    ) {
+        publishSnapshot()
+        continuation.yield(.finished(deleted: deleted, notDeleted: notDeleted))
+        continuation.finish()
+        deleteStream = nil
+        pendingDeleteNames = []
+        deleteRemovedCount = 0
+    }
+
+    /// Short per-photo reason text (ICDeleteError → screen wording).
+    /// (non-frozen @objc enum — forward-compat unknown case gets a
+    /// neutral text)
+    private static func deleteReasonText(_ reason: ICDeleteError) -> String {
+        switch reason {
+        case .fileMissing: return "the file is no longer on the phone"
+        case .readOnly: return "the phone refused: read-only"
+        case .deviceMissing: return "the phone disconnected"
+        case .canceled: return "the deletion was canceled"
+            default: return "the phone refused the deletion"
+        }
+    }
 }
 
 // MARK: - ICDeviceBrowserDelegate (required: didAdd / didRemove)
@@ -398,7 +592,29 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
     }
 
     func cameraDevice(_ camera: ICCameraDevice, didRemove items: [ICCameraItem]) {
-        Self.onMain { self.publishSnapshot() }
+        Self.onMain {
+            self.recordRemovedItems(items) // IC deletion ticks (Q32), then the catalog refresh
+            self.publishSnapshot()
+        }
+    }
+
+    /// One request file left the phone → one progress tick. The pending-
+    /// names filter keeps foreign catalog removals out of the count; M7.1
+    /// showed exactly one didRemove per file (no double-fire observed).
+    private func recordRemovedItems(_ items: [ICCameraItem]) {
+        guard !pendingDeleteNames.isEmpty else { return }
+        var advanced = false
+        for item in items {
+            guard let name = item.name, pendingDeleteNames.contains(name) else { continue }
+            deleteRemovedCount += 1
+            advanced = true
+        }
+        if advanced, let continuation = deleteStream {
+            continuation.yield(.progress(
+                done: deleteRemovedCount,
+                total: deleteRequestedTotal
+            ))
+        }
     }
 
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {
@@ -453,4 +669,37 @@ enum DeviceDownloadError: Error {
 private struct DownloadResult {
     let saved: String?
     let error: Error?
+}
+
+// MARK: - Deletion types (IC3; no ImageCaptureCore types in the value type)
+
+/// One photo this run copied — the delete candidate (Q28's pair: phone
+/// name ↔ folder file). A value type; it carries no device references —
+/// the Q32 check deliberately re-finds the phone file at delete time.
+struct CopiedFile {
+    /// The exact file name on the phone.
+    let phoneName: String
+    /// Where the copy lives in the destination year/month folder.
+    let folderURL: URL
+    /// The folder file's byte size when the copy ended.
+    let folderSize: Int
+}
+
+/// A photo that was not deleted, with the short reason (Q32: each non-
+/// deleted photo reports a reason).
+struct NotDeletedFile {
+    let name: String
+    let reason: String
+}
+
+/// Deletion events — same stream shape as the copy (Q32).
+enum DeleteEvent {
+    /// The request starts; total counts only the photos that passed Q28.
+    case started(total: Int)
+    /// One request file left the phone (delegate didRemove).
+    case progress(done: Int, total: Int)
+    /// The request completion — the authority for the end (Q32).
+    case finished(deleted: [String], notDeleted: [NotDeletedFile])
+    /// Nothing started: no open session / unreadable file list.
+    case failed(reason: String)
 }

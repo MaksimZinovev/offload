@@ -56,6 +56,24 @@ final class WizardModel: ObservableObject {
     /// transfer tick, and no live-count drift mid-run).
     private(set) var runEstimateMinutes = 0
 
+    // Step 5 deletion state (Q28/Q29/Q32; the screen work is M8).
+    enum DeleteState {
+        case idle
+        case running(done: Int, total: Int)
+        case finished(deleted: Int, notDeleted: Int)
+    }
+
+    /// The photos this run copied (DeviceSource download, or the demo's
+    /// simulated list) — the delete candidates. Set when the copy ends
+    /// (complete or stopped; a stopped run keeps the files done before the
+    /// stop), cleared by startExport()/resetForNewRun() (Checkpoint 1).
+    @Published private(set) var copiedFiles: [CopiedFile] = []
+    @Published private(set) var deleteState: DeleteState = .idle
+    /// Short failure text for the deletion, in the lastRunError style.
+    @Published private(set) var lastDeleteError: String?  // set by deletion events (M8 renders)
+
+    private var deleteTask: Task<Void, Never>?
+
     /// Fictional per-year photo counts. All four sum to 62,539 — the same
     /// whole-device total the Summary shows.
     static let yearCounts: [Int: Int] = [2026: 4_812, 2025: 11_234, 2024: 18_976, 2023: 27_517]
@@ -243,6 +261,16 @@ final class WizardModel: ObservableObject {
         return false
     }
 
+    /// Step 5's gate (Q29/Q31): device paths only — the Mac-library mode
+    /// (OFFLOAD_ENGINE=real with no phone) keeps Delete grey. Needs the
+    /// finished copy, its copied list, a connected and unlocked phone, and
+    /// a not-yet-run deletion.
+    var canDelete: Bool {
+        guard copyDone, !copiedFiles.isEmpty, deviceConnected, !deviceLocked else { return false }
+        guard case .idle = deleteState else { return false }
+        return usesRealDevice || !Self.usesRealEngine
+    }
+
     /// Step 4's ready state (Q21): idle and the selection feeds a copy.
     var readyToExport: Bool {
         if case .idle = run { return scopeTotal > 0 }
@@ -306,6 +334,10 @@ final class WizardModel: ObservableObject {
         guard case .idle = run, scopeTotal > 0, let exportBase = exportTargetURL else { return }
         lastRunError = nil
         cancelResult = nil
+        // A fresh copy resets the deletion state and the candidate list.
+        copiedFiles = []
+        deleteState = .idle
+        lastDeleteError = nil
         // Q-D: the destination folder exists before any engine runs (the
         // default ~/Pictures/Offload and Browse picks alike). Non-fatal: a
         // failure shows up as per-file errors in the summary, never a crash.
@@ -349,17 +381,25 @@ final class WizardModel: ObservableObject {
                     ) { [weak self] event in
                         self?.handleEvent(event)
                     }
+                    copiedFiles = source.copiedFiles // the copy's result: the delete candidates (IC3)
                 } else if Self.usesRealEngine {
                     summary = try await PhotosExportCore.exportAssets(request) { [weak self] event in
                         self?.handleEvent(event)
                     }
+                    copiedFiles = [] // Mac-library copies leave Delete grey (Q31)
                 } else {
                     summary = try await MockEngine.exportAssets(request, limit: scopeTotal) { [weak self] event in
                         self?.handleEvent(event)
                     }
+                    copiedFiles = MockEngine.simulatedCopiedFiles(displayTotal: scopeTotal)
                 }
                 run = .finished(summary) // stays on Step 4: the completed state owns the screen
             } catch {
+                // A stopped copy still owns its downloaded/skip-existing files
+                // (IC3): the device path keeps the list on the source.
+                if usesRealDevice, let source = deviceSource {
+                    copiedFiles = source.copiedFiles
+                }
                 // Cancellation (or a fatal engine error): back to Step 4's ready
                 // state (the Export button shows again; Q-B). A cancel is the
                 // user's own act, not an error — no stop message for it.
@@ -416,6 +456,45 @@ final class WizardModel: ObservableObject {
         }
     }
 
+    // MARK: - Deletion (Step 5; Q28/Q29/Q32 — the screen work is M8)
+
+    /// Real path: DeviceSource.deleteExported (ONE requestDeleteFiles
+    /// request, Q32). Demo path (OFFLOAD_DEVICE=off): the MockEngine drives
+    /// the same events with a simulated run (Q29; no ImageCaptureCore).
+    func startDeletion() {
+        guard canDelete else { return }
+        lastDeleteError = nil
+        let copied = copiedFiles
+        if usesRealDevice {
+            guard let source = deviceSource else { return }
+            deleteTask = Task {
+                for await event in source.deleteExported(copied) {
+                    handleDeleteEvent(event)
+                }
+            }
+        } else {
+            deleteTask = Task {
+                for await event in MockEngine.simulatedDeletion(copied) {
+                    handleDeleteEvent(event)
+                }
+            }
+        }
+    }
+
+    private func handleDeleteEvent(_ event: DeleteEvent) {
+        switch event {
+        case .started(let total):
+            deleteState = .running(done: 0, total: total)
+        case .progress(let done, let total):
+            deleteState = .running(done: done, total: total)
+        case .finished(let deleted, let notDeleted):
+            deleteState = .finished(deleted: deleted.count, notDeleted: notDeleted.count)
+        case .failed(let reason):
+            lastDeleteError = reason
+            deleteState = .idle
+        }
+    }
+
     // MARK: - Fresh run (Start again, Step 5)
 
     /// "Start again" (Q20): full reset to a fresh run — defaults restored,
@@ -425,6 +504,10 @@ final class WizardModel: ObservableObject {
         run = .idle
         lastRunError = nil
         cancelResult = nil
+        // The deletion state and its candidate list reset with the run.
+        copiedFiles = []
+        deleteState = .idle
+        lastDeleteError = nil
         latestSelected = true
         selectedYears = []
         destination = Self.defaultDestination
