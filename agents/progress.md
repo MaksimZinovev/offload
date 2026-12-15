@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-15 13:41 (local)
+**Last Updated:** 2026-12-15 14:05 (local)
 **Session:** pi (offload-rooted, `~/repos/offload`) · review surface: tldraw board "MVP 1" — 5-step wizard redesign
 **Active Feature:** Offload v1 (family beta) — Mac app: iPhone → USB → offload to a destination folder; 5-step wizard
 **Iteration mode:** alpha implements (coms peer on the coms-net hub) → pi-main verifies (build + screenshots + diff) → commits → acks next brief
@@ -24,6 +24,7 @@
 ### In flight
 
 - [x] **Deletion functionality COMPLETE** (2026-12-15; commits `9fac730`, `cb12099`, and the final commit) — Step 5 "Delete" removes the copied photos from the iPhone after a confirmation and a safety check of each copy. The full log is `agents/progress-deletion.md`; the decisions are Q28–Q34 in `agents/wizard-skeleton-grilling.md`.
+- [x] **Release v0.2.0 PUBLISHED (public, Latest)** — https://github.com/MaksimZinovev/offload/releases/tag/v0.2.0 (`Offload-0.2.0.dmg`, built from `d949df5`). What's new: the 5 steps, the real iPhone as the default, the default folder `~/Pictures/Offload`, the copy with Cancel and the skip of the already copied photos, the deletion with a confirmation, the three states of Step 1. The user installed from the DMG: "install worked as expected".
 - [x] **IC2: real iPhone download COMPLETE (`c664a5a`)** — per-item `ICCameraFile.requestDownload(options:completion:)`, sequential AsyncStream drive loop (late completions discarded, zero continuation misuse); selection: last-10 = 10 most-recent-by-captureDate (documented deviation, device path), years = captureDate-in-year, audio filtered, no-date items skipped; same event stream (screens 6–7 unchanged); 3-way call site (device → engine → mock, Q15 precedence); -9943 locked phone → clean cancel. **LIVE-VERIFIED by user: phone → `<picked>/Offload` through all 7 screens.**
 - [x] README quickstart + dev commands + troubleshooting (`61a8468`) — stale-bundle lesson documented: after code changes re-run `sh scripts/make-app.sh`
 

@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-15 13:50
+**Last Updated:** 2026-12-15 14:05
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Step 5 "Delete" — delete from the iPhone the photos that the app copied to the destination folder (the button is grey in build `5454f1d` and later)
 
@@ -26,11 +26,11 @@
 - [x] **Test by the user on the phone (2026-12-15, build `cb12099`)**: all steps worked as designed. New fact: after the trusted connection, the phone permitted the deletion also when it was locked, and the app did not see the lock → Q34 (the lock condition of the deletion is removed).
 - [x] **M9 accepted — the last changes**: `canDelete` without a lock condition and the "unlock" line removed (Q34); the README describes Step 5 (and now says 5 steps); `recentPhotosLimit` = 10 again; no "TEMPORARY" comment.
 
+- [x] **Release 0.2.0 PUBLISHED (public, Latest)** — https://github.com/MaksimZinovev/offload/releases/tag/v0.2.0 ; the file `Offload-0.2.0.dmg` (1.0 MB) is built from `d949df5`. The user installed from the DMG and confirmed "install worked as expected" (from the package of `eaefbfc`; the commit `d949df5` changes only the README). The README is cleaned (M11: the tables for the developer commands and the settings, the troubleshooting title, the architecture lines, the Roadmap). The install steps and the text "What's new in 0.2.0" are on the release page.
+
 ### What's In Progress
 
-- [ ] **Release 0.2.0** (the user's request of 2026-12-15: a new package; the fix "1 min" in the same release).
-  - Details: M10 (Alpha) is accepted: the text form "1 min" / "N mins" (`WizardModel.minutesText`); the version 0.2.0 in `scripts/make-app.sh`; the README checked statement by statement against the current app; `docs/dmg-readme.rtf` rewritten for the current app. pi-main removed one sentence that was a promise without a test ("the app needs the unlocked phone only for the first connection") from the README and the Read Me. The package is `dist/Offload-0.2.0.dmg`.
-  - Next: the commit, the package again (so that the footer shows the commit of the release), the install test by the user, the tag `v0.2.0`, the GitHub release.
+- Nothing. The deletion functionality and the release 0.2.0 are complete.
   - Blockers: none
 
 ### What's Next
