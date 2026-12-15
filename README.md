@@ -118,23 +118,24 @@ Photos → Settings → General). Exports in `year/month` folders inside the fol
 | Command | What it does |
 | --- | --- |
 | `swift build` | Build (debug) |
-| `swift run` | Run the app in demo (mock) mode |
+| `swift run` | Run the app — real iPhone mode is the default; `OFFLOAD_DEVICE=off swift run` for the demo |
 | `sh scripts/make-app.sh` | Build + assemble `.build/Offload.app` (bundle identity) |
 | `swift package clean` | Clean build artifacts (disk is tight) |
 
-Real-vs-mock gates (read once at launch, unset/other = mock):
+Photo-source gates (read once at launch):
 
-| Env var | Real mode |
+| Setting | Mode |
 | --- | --- |
-| `OFFLOAD_DEVICE=real` | Live iPhone over USB (ImageCaptureCore): discovery, counts, download |
-| `OFFLOAD_ENGINE=real` | Real export engine (`PhotosExportCore`) for the Mac Photos library |
+| (no setting) | The real iPhone over USB (ImageCaptureCore): discovery, counts, download, deletion of verified copies |
+| `OFFLOAD_DEVICE=off` | The demo mode: a pretend phone, a simulated copy, a simulated deletion |
+| `OFFLOAD_ENGINE=real` (only together with `OFFLOAD_DEVICE=off`) | The export from the Mac's Photos library (`PhotosExportCore`) |
 
 Precedence: device → engine → mock (the phone is the photo source; the
 Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
 
 ## Troubleshooting
 
-- **Step 1 says "none" though the phone is connected** — the first
+- **Step 1 shows "No phone found" though the phone is connected** — the first
   connection needs the handshake: unlock the phone and tap **Trust** if it
   asks (`-9943 "Please unlock"` marks that state). Also: launch the
   **bundle binary**, not a stale
@@ -152,9 +153,11 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
 - `WizardModel` — one observable state machine: 5 steps, gates, env flags,
   the three-way export branch (device → engine → mock)
 - `DeviceSource` — the only ImageCaptureCore import: device browser, session,
-  `mediaFiles` catalog, sequential per-item downloads
-- `MockEngine` — demo event engine mirroring the real call shape
-- `PhotosExportCore` (SPM, tag `v0.1.0`) — the real Photos-library engine
+  `mediaFiles` catalog, sequential per-item downloads, and the deletion of a
+  run's copied photos (each photo verified in the folder first — same size)
+- `MockEngine` — demo engine mirroring the real call shape; simulates the
+  copy and the deletion
+- `PhotosExportCore` (SPM, `from: "0.1.0"`) — the real Photos-library engine
 - Screens: `Sources/Offload/Screens/*.swift` (one view per wizard step)
 
 ## Privacy
@@ -167,4 +170,4 @@ stay in **Recently Deleted** on the iPhone for 30 days.
 ## Roadmap
 
 - Style pass · real counts in the estimate lines (fiction→real bridge) ·
-  family beta DMG · notarized release
+  notarized release
