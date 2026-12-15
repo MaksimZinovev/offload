@@ -41,7 +41,8 @@ struct ConfirmView: View {
     }
 
     /// Idle: the Delete button (only when the gate is on) or one reason
-    /// line (no copied photos → phone not connected → phone locked);
+    /// line (no copied photos → phone not connected; Q34: no lock
+    /// condition);
     /// after a finished deletion the button never returns.
     @ViewBuilder
     private var deleteControl: some View {
@@ -101,7 +102,6 @@ struct ConfirmView: View {
     private var deleteDisabledReason: String? {
         if model.copiedFiles.isEmpty { return "No copied photos to delete." }
         if !model.deviceConnected { return "The phone is not connected." }
-        if model.deviceLocked { return "Unlock your iPhone to delete the photos." }
         return nil
     }
 

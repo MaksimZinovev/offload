@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-14 14:04 (local)
+**Last Updated:** 2026-12-15 13:41 (local)
 **Session:** pi (offload-rooted, `~/repos/offload`) · review surface: tldraw board "MVP 1" — 5-step wizard redesign
 **Active Feature:** Offload v1 (family beta) — Mac app: iPhone → USB → offload to a destination folder; 5-step wizard
 **Iteration mode:** alpha implements (coms peer on the coms-net hub) → pi-main verifies (build + screenshots + diff) → commits → acks next brief
@@ -23,7 +23,7 @@
 
 ### In flight
 
-- [ ] **Next: implement the deletion functionality** — the Step 5 button "Delete" removes the copied files from the iPhone (the button is grey in the current build). Research the ImageCaptureCore delete API first; see "What's Next" in `agents/progress-5step-redesign.md`.
+- [x] **Deletion functionality COMPLETE** (2026-12-15; commits `9fac730`, `cb12099`, and the final commit) — Step 5 "Delete" removes the copied photos from the iPhone after a confirmation and a safety check of each copy. The full log is `agents/progress-deletion.md`; the decisions are Q28–Q34 in `agents/wizard-skeleton-grilling.md`.
 - [x] **IC2: real iPhone download COMPLETE (`c664a5a`)** — per-item `ICCameraFile.requestDownload(options:completion:)`, sequential AsyncStream drive loop (late completions discarded, zero continuation misuse); selection: last-10 = 10 most-recent-by-captureDate (documented deviation, device path), years = captureDate-in-year, audio filtered, no-date items skipped; same event stream (screens 6–7 unchanged); 3-way call site (device → engine → mock, Q15 precedence); -9943 locked phone → clean cancel. **LIVE-VERIFIED by user: phone → `<picked>/Offload` through all 7 screens.**
 - [x] README quickstart + dev commands + troubleshooting (`61a8468`) — stale-bundle lesson documented: after code changes re-run `sh scripts/make-app.sh`
 

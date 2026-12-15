@@ -1,9 +1,11 @@
 # Offload
 
 A one-button Mac app that offloads photos from your **iPhone** to a folder on
-your Mac. Plug the phone in via USB, click through seven simple steps, and
-your photos and videos land in the destination folder. **Nothing is deleted
-from the iPhone** — offload, not destruct.
+your Mac. Plug the phone in via USB, click through five simple steps, and
+your photos and videos land in the destination folder. **Photos are deleted
+from the iPhone only when you press "Delete" on Step 5 and confirm it** —
+and only after the app verifies every photo in the destination folder (same
+size). Deleted photos stay in **Recently Deleted** on the iPhone for 30 days.
 
 ![alt text](assets/screenshot.png)
 
@@ -143,7 +145,7 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
 
 ## Architecture (short)
 
-- `WizardModel` — one observable state machine: 7 steps, gates, env flags,
+- `WizardModel` — one observable state machine: 5 steps, gates, env flags,
   the three-way export branch (device → engine → mock)
 - `DeviceSource` — the only ImageCaptureCore import: device browser, session,
   `mediaFiles` catalog, sequential per-item downloads
@@ -153,9 +155,10 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
 
 ## Privacy
 
-Everything runs locally; nothing leaves your machine. The iPhone copy path
-reads items only — deletion from the phone comes in a later release and is
-inert (demo) today.
+Everything runs locally; nothing leaves your machine. The iPhone deletion
+runs only when you press "Delete" on Step 5 and confirm it; each photo is
+verified in the destination folder first (same size), and deleted photos
+stay in **Recently Deleted** on the iPhone for 30 days.
 
 ## Roadmap
 

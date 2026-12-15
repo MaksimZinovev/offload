@@ -82,8 +82,8 @@ final class WizardModel: ObservableObject {
     static let yearCounts: [Int: Int] = [2026: 4_812, 2025: 11_234, 2024: 18_976, 2023: 27_517]
     static let currentYear = 2026
 
-    /// TEMPORARY: 2 for the phone test; the release value is 10.
-    static let recentPhotosLimit = 2
+    /// How many recent photos the "last photos" selection covers (Step 2).
+    static let recentPhotosLimit = 10
 
     // MARK: - Device mode (Q22: real phone always; OFFLOAD_DEVICE forces demo)
 
@@ -267,12 +267,12 @@ final class WizardModel: ObservableObject {
         return false
     }
 
-    /// Step 5's gate (Q29/Q31): device paths only — the Mac-library mode
-    /// (OFFLOAD_ENGINE=real with no phone) keeps Delete grey. Needs the
-    /// finished copy, its copied list, a connected and unlocked phone, and
-    /// a not-yet-run deletion.
+    /// Step 5's gate (Q29/Q31/Q34): device paths only — the Mac-library
+    /// mode (OFFLOAD_ENGINE=real with no phone) keeps Delete grey. Needs
+    /// the finished copy, its copied list, and a connected phone (Q34: a
+    /// locked phone is accepted — it permits deletion while locked).
     var canDelete: Bool {
-        guard copyDone, !copiedFiles.isEmpty, deviceConnected, !deviceLocked else { return false }
+        guard copyDone, !copiedFiles.isEmpty, deviceConnected else { return false }
         guard case .idle = deleteState else { return false }
         return usesRealDevice || !Self.usesRealEngine
     }

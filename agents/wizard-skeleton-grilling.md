@@ -105,3 +105,6 @@ A: One request for all the photos of the deletion. The live count "Deleted N of 
 
 ## Q33 — Text of the confirmation dialog (user decision, 2026-12-15)
 A: Title: "Delete 10 photos from your iPhone?" (the count is the number of the photos of the deletion). Text: "The copies stay in the folder on this Mac. You can find the deleted photos in Recently Deleted on the iPhone for 30 days." Buttons: "Delete" (destructive) and "Cancel". Alternative declined: "This cannot be undone."
+
+## Q34 — The deletion and a locked phone (user decision, 2026-12-15, after the test on the phone)
+A: The test showed: after the trusted connection, the phone permits the deletion also when it is locked, and the app does not see the lock (the dot stays green; the lock shows only when the phone connects while it is locked). The app accepts this behavior. The "Delete" button does not have a lock condition, and the line "Unlock your iPhone to delete the photos." is removed. This changes Q31 ("the deletion needs a phone that is connected and not locked"): the condition is now only "connected". The protection of the user is the safety check of the copy (Q28) and the confirmation dialog (Q33).

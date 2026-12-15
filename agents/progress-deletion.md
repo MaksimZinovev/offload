@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-15 13:40
+**Last Updated:** 2026-12-15 13:41
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Step 5 "Delete" — delete from the iPhone the photos that the app copied to the destination folder (the button is grey in build `5454f1d` and later)
 
@@ -22,23 +22,24 @@
 - [x] **M7.1 accepted — test on the user's phone (2026-12-15)**: the facts and the decisions are in `agents/wizard-skeleton-grilling.md` (test facts, Q32, Q33). The temporary script is removed.
 - [x] **M7.2 accepted — engine and model**: `CopiedFile` (the name on the phone, the URL in the folder, the size in the folder); the device path builds the list from the downloaded files and the skipped files; `DeviceSource.deleteExported` makes the Q28 check (exact name in the current phone list, one match, equal size) and sends ONE `requestDeleteFiles` request; the events: started, progress (from `cameraDevice(_:didRemove:)`), finished (the completion is the authority), failed (the phone is not connected); the phone counts refresh after the completion (`publishSnapshot()`). `WizardModel`: `copiedFiles`, `deleteState` (not started, running, finished), `lastDeleteError`, `canDelete`, `startDeletion()`; the resets at a new copy. `MockEngine`: a simulated list and a simulated deletion. `ConfirmView.swift` is not changed (M8).
 
+- [x] **M8 accepted (`cb12099`)** — the Step 5 screen: the "Delete" button shows only when the deletion can start, else one reason line; the confirmation dialog (Q33); "Deleted N of M" with a bar (no Cancel, Q32); the result with the grouped reasons; the failure line; the footer of Step 5 disabled during the deletion; the checklist tick after a complete deletion. Alpha verified the states in demo mode.
+- [x] **Test by the user on the phone (2026-12-15, build `cb12099`)**: all steps worked as designed. New fact: after the trusted connection, the phone permitted the deletion also when it was locked, and the app did not see the lock → Q34 (the lock condition of the deletion is removed).
+- [x] **M9 accepted — the last changes**: `canDelete` without a lock condition and the "unlock" line removed (Q34); the README describes Step 5 (and now says 5 steps); `recentPhotosLimit` = 10 again; no "TEMPORARY" comment.
+
 ### What's In Progress
 
-- [ ] **M8 — Step 5 screen** (after a compaction of the Alpha session, at the request of the user).
-  - Details: the brief follows the acceptance of M7.2.
+- Nothing. The deletion functionality is complete.
   - Blockers: none
 
 ### What's Next
 
-1. M7.1 test on the phone → the result selects the pattern for the app (one file at a time, or all files in one request). Done: one request (Q32).
-2. M7.2 engine: done.
-3. M8 Step 5 screen: the confirmation, the progress, the result, the states for a locked phone, a disconnected phone, and a partial failure.
-4. M9 final: the README, the build, the app package, the test by the user with the phone, the commit, the push.
+1. All milestones are done: M7.1, M7.2, M8, M9.
+2. Possible small follow-ups (not started): the left panel shows "1 mins" for one minute (a text form of the estimated time); no retry of the photos that were not deleted (the user goes Back or Export more).
 
 ## Blockers / Risks
 
-- [ ] **Unknown reaction of the phone**: the phone can show a message for each deletion request. The M7.1 test gives the answer before the screen work.
-- [ ] **The README promise**: `README.md` says "Nothing is deleted" (line 5) and that the deletion comes in a later release (line 157). Both sentences change in M9.
+- [x] **Unknown reaction of the phone**: resolved by the M7.1 test (no message on the phone; the photos go to "Recently Deleted").
+- [x] **The README promise**: changed in M9.
 
 ## Decisions Made
 
@@ -58,9 +59,9 @@
 
 ## Evidence of Completion
 
-- [ ] M7.1: the output of the test script and the report of the user
-- [ ] M7.2 and M8: `swift build` green; the diff agrees with Q28–Q31
-- [ ] Final: `swift build`, `sh scripts/make-app.sh`, and the test by the user with the phone
+- [x] M7.1: the output of the test script and the report of the user (2026-12-15)
+- [x] M7.2 and M8: `swift build` green; the diff agrees with Q28–Q34
+- [x] Final: `swift build`, `sh scripts/make-app.sh` (pi-main, 2026-12-15 13:41), and the test by the user with the phone (2026-12-15, "Everything worked as expected" for the designed steps)
 
 ## Notes for Next Session
 
