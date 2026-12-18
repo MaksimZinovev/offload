@@ -33,8 +33,8 @@
 
 ### What's Next
 
-1. Ask user about compaction (Alpha hub context ~22% after M2) before M3.
-2. M3 — final verification: fix tiny polish, re-run check/selftest/snap after commit, review light/dark + states, close pilot and report.
+1. Paused awaiting user compaction of Alpha (hub context 23% after M2; user chose compact before M3).
+2. M3 — final verification: fix tiny polish (check.sh success line mentions token checks; stale M3–M6 comment), rebuild bundle after M2 commit, re-run check/selftest/snap, review light/dark + states, close pilot and report.
 
 ## Blockers / Risks
 
