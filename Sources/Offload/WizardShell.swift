@@ -286,7 +286,7 @@ struct WizardShell: View {
         }
     }
 
-    /// Always-visible build identity ("Offload 0.2.0 · a1b2c3d"); "dev" in
+    /// Always-visible build identity ("Offload 0.3.0 · a1b2c3d"); "dev" in
     /// unbundled swift-run launches (make-app.sh stamps the real values into
     /// the bundle's Info.plist after assembly). Answers "which build is this?".
     private var buildInfo: String {
