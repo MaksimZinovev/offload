@@ -21,7 +21,7 @@ if [ "$icc" != "Sources/Offload/DeviceSource.swift" ]; then
   fail=1
 fi
 
-kit_imports="$(grep -n "^import " Sources/OffloadKit/OffloadKit.swift | grep -v ":import Foundation$" || true)"
+kit_imports="$(grep -rn "^import " Sources/OffloadKit | grep -v ":import Foundation$" || true)"
 if [ -n "$kit_imports" ]; then
   echo "check: OffloadKit must import Foundation only; found:" >&2
   echo "$kit_imports" >&2

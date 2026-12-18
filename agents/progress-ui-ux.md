@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 08:45
+**Last Updated:** 2026-12-18 09:30
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** UI/UX pass A + C — snapshot baseline, one title per screen and wording, real states, native window and keys
 
@@ -56,6 +56,15 @@
 - [x] **M4.2 accepted (pi-main reviewed, 2026-12-18)** — preserve sidebar layout during Refresh/scanning (user-reported jump):
   - `WizardShell`: `overviewRows` no longer swaps to a single spinner line; normal rows stay visible during scanning/refreshing (demo constants / real “…” placeholders). `foldBlock` gains `busy` (Overview only): header row shows small spinner + “Scanning iPhone…” between title and chevron; fold button a11y label adds “, scanning iPhone” while busy. Header height and rows unchanged → Selected/Status do not move.
   - Verified: `sh scripts/check.sh` 16/16 + imports; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m4.2` exit 0 (20 PNGs); pi-main viewed light refreshing/scanning step1 + normal step1: rows stay, header indicator fits, Selected/Status at same y; Alpha confirmed Selected+Status crop pixel-identical between normal and refreshing in light and dark. Not tested: real-device `catalogReady == false` path, mouse click, VoiceOver read-aloud.
+- [x] **PR #1 review fixes accepted (pi-main + Alpha, 2026-12-18)** — 7 comments addressed:
+  - #1 delete lockout: `WizardModel.canGoBack` false while `deleteInProgress` (footer + Wizard menu Back share the gate)
+  - #2 snapshot crash/hang: step 5 with empty/scanning guards `total > 0` before `simulatedCopiedFiles` (uses `[]`), bounded no-progress walk, `next()` step-2 gate `scopeTotal > 0`; stops at step 2, no crash
+  - #3 refresh completion: `DeviceSnapshot.refreshing` + `DeviceSource` `refreshInFlight` (open result / removal / stop / catalog ready end it; 2 s fallback timer for no-camera browser scan); `WizardModel.isRefreshing` held by 700 ms minimum AND `!deviceRefreshing && !isScanning`; `resetForNewRun()` clears flags
+  - #4 ready write: `Snapshot` catches write failure → `snapshot: could not write …` on stderr + exit 1
+  - #5 env validation: any snapshot var triggers full validation (step, appearance, dir, scenario, size format/≥760×560); invalid → stderr + exit 1; no vars unchanged
+  - #6 `scripts/snap.sh`: waits 24 s (app budget ~20.4 s), stops early if app exits, captures app stderr and prints it on failure
+  - #7 `scripts/check.sh`: OffloadKit boundary scan now covers every file under `Sources/OffloadKit`
+  - Verified: `sh scripts/check.sh` 16/16 + imports OK; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/pr1-fixes` 10 + 10 PNGs; invalid `700x500`, `1000*700`, `1000xx700`, `bogus` scenario → exit 1 with `snapshot:` stderr; step 5 + empty/scanning → ready + alive; temp SwiftUI file in OffloadKit made check fail (then removed); demo Refresh AX shows ~700 ms. Not tested: real-phone reopen/fallback and menu Back during live deletion.
 
 ### What's In Progress
 
@@ -84,7 +93,8 @@
 - **Build stamp**: moved from the footer overlay (9 pt, `.offset`) to the left-panel bottom at `.caption.monospaced()` (10 pt, secondary) — still visible on every screen; footer overlay removed (M4).
 - **Window (M4)**: resizable with minimum 760×560 (`.contentMinSize`); default launch stays 760×560; saved frame persists for normal launches, snapshot mode forces size and snap.sh clears the saved-frame defaults.
 - **Menu (M4)**: `CommandMenu("Wizard")` — Back ⌘[, Continue ⌘] (steps 1–4), Export More ⇧⌘] (step 5), Refresh ⌘R (step 1), Export ⌘E (step 4 ready); `WizardModel.primaryEnabled` shared by footer and menu; model owned by `OffloadApp` after `--selftest`.
-- **Refresh feedback (M4.1/M4.2)**: transient `isRefreshing` (~700 ms, real refresh still runs, `catalogReady` untouched); Overview rows stay visible and the scanning spinner + “Scanning iPhone…” live in the Overview fold header so Selected/Status never move.
+- **Refresh feedback (M4.1/M4.2/PR #1)**: 700 ms minimum beat; real mode also waits for `DeviceSnapshot.refreshing` to clear and catalog enumeration to finish (`isScanning` false); no-camera browser restart has a 2 s fallback in `DeviceSource`; Overview rows stay visible and spinner + “Scanning iPhone…” live in the Overview fold header so Selected/Status never move.
+- **Snapshot env (PR #1)**: any snapshot var set → validate all and exit 1 on bad input (never silently fall back); ready write failure also exits 1 on stderr; `snap.sh` shows app stderr on failure and waits longer than the app's poll budget.
 
 ## Files Modified This Session
 

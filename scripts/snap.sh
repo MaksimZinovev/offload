@@ -35,20 +35,25 @@ snap_one() {
   OFFLOAD_SNAPSHOT_DIR="$work" \
   OFFLOAD_SNAPSHOT_SCENARIO="$scenario" \
   OFFLOAD_SNAPSHOT_SIZE="$size" \
-    "$BIN" >/dev/null 2>&1 &
+    "$BIN" >"$work/stdout.log" 2>"$work/stderr.log" &
   pid=$!
 
+  # Snapshot.start() polls up to 200 x 100 ms (+ 400 ms settle); wait longer
+  # than that, and stop early if the app exits on its own.
   i=0
-  while [ ! -f "$work/ready" ] && [ "$i" -lt 150 ]; do
+  while [ ! -f "$work/ready" ] && [ "$i" -lt 240 ] && kill -0 "$pid" 2>/dev/null; do
     sleep 0.1
     i=$((i + 1))
   done
   if [ ! -f "$work/ready" ]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
-    rm -f "$work/ready"
-    rmdir "$work" 2>/dev/null || true
     echo "snap: $appearance step $step ($scenario $size) never became ready" >&2
+    if [ -s "$work/stderr.log" ]; then
+      sed 's/^/snap: app stderr: /' "$work/stderr.log" >&2
+    fi
+    rm -f "$work/ready" "$work/stdout.log" "$work/stderr.log"
+    rmdir "$work" 2>/dev/null || true
     exit 1
   fi
 
@@ -58,7 +63,7 @@ snap_one() {
 
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
-  rm -f "$work/ready"
+  rm -f "$work/ready" "$work/stdout.log" "$work/stderr.log"
   rmdir "$work" 2>/dev/null || true
 
   if [ ! -s "$shot" ]; then

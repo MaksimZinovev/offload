@@ -42,9 +42,16 @@ final class WizardModel: ObservableObject {
     /// session open that is not the lock error stops the claim; snapshot
     /// mode can force it for captures (see applySnapshotScenario).
     @Published private(set) var isScanning = false
-    /// Step 1 "Refresh" busy flag: true for a short minimum beat after a
-    /// click so the refresh always shows feedback, then cleared by a timer.
+    /// Real-mode mirror of DeviceSnapshot.refreshing — a real Refresh
+    /// request is in flight on the device side (session reopen or browser
+    /// restart).
+    @Published private(set) var deviceRefreshing = false
+    /// Step 1 "Refresh" busy flag: on from the click until the 700 ms
+    /// minimum beat has passed AND (real mode) the device side is quiet —
+    /// see finishRefreshIfReady(). Demo has no device side, so it clears at
+    /// the beat.
     @Published private(set) var isRefreshing = false
+    private var refreshMinimumElapsed = false
     private var refreshTask: Task<Void, Never>?
     /// Default destination counts as chosen (grilling Q19) — never nil in practice.
     @Published var destination: URL? = WizardModel.defaultDestination
@@ -168,9 +175,20 @@ final class WizardModel: ObservableObject {
                 total: total,
                 errorLogURL: MockEngine.demoFolderURL.appendingPathComponent("export_errors.log")
             ))
-            copiedFiles = MockEngine.simulatedCopiedFiles(displayTotal: total)
+            // An empty/scanning scenario clears the selection (total 0);
+            // MockEngine.simulatedCopiedFiles traps on a 0 range.
+            copiedFiles = total > 0 ? MockEngine.simulatedCopiedFiles(displayTotal: total) : []
         }
-        while step.rawValue < target.rawValue { next() }
+        // Walk through the normal gates, but never loop without progress:
+        // a closed gate (e.g. step 5 with the empty scenario stops at step 2)
+        // ends the walk, and the counter is the hard bound.
+        var remaining = Step.confirm.rawValue - Step.connect.rawValue
+        while step.rawValue < target.rawValue, remaining > 0 {
+            let before = step
+            next()
+            if step == before { break }
+            remaining -= 1
+        }
     }
 
     deinit {
@@ -191,6 +209,8 @@ final class WizardModel: ObservableObject {
         deviceVideoCount = snap.videoCount
         deviceCatalogReady = snap.catalogReady
         isScanning = snap.connected && !snap.locked && !snap.catalogReady && !snap.catalogFailed
+        deviceRefreshing = snap.refreshing
+        finishRefreshIfReady()
     }
 
     /// The real browser, created on first need (a demo launch has none) and
@@ -207,18 +227,32 @@ final class WizardModel: ObservableObject {
     /// Step 1 "Refresh" (Q23/M4.5): the source decides — a present camera
     /// re-opens its session in place (no lossy browser restart); otherwise
     /// the browser restarts its scan. Demo is a no-op (the fiction phone
-    /// stays connected). The busy flag holds for a minimum visible beat so
-    /// both modes show feedback; a click while refreshing is ignored.
+    /// stays connected). The busy flag stays on for at least 700 ms (both
+    /// modes show feedback) and, in real mode, until the device-side
+    /// refresh and any catalog enumeration finish; a click while refreshing
+    /// is ignored.
     func refreshDevices() {
         guard !isRefreshing else { return }
         isRefreshing = true
+        refreshMinimumElapsed = false
         if usesRealDevice { ensureDeviceSource().refresh() }
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
-            self?.isRefreshing = false
+            self?.refreshMinimumElapsed = true
+            self?.finishRefreshIfReady()
         }
+    }
+
+    /// End the Refresh busy state once the minimum beat has passed and, in
+    /// real mode, the device side is quiet: the refresh request is done
+    /// (DeviceSnapshot.refreshing) and no catalog enumeration is pending
+    /// (isScanning). Demo has no device side and clears at the beat.
+    private func finishRefreshIfReady() {
+        guard isRefreshing, refreshMinimumElapsed else { return }
+        guard !usesRealDevice || (!deviceRefreshing && !isScanning) else { return }
+        isRefreshing = false
     }
 
     static var devicePhotos: Int { yearCounts.values.reduce(0, +) } // 62,539 — stays consistent with yearCounts
@@ -393,13 +427,16 @@ final class WizardModel: ObservableObject {
         }
     }
 
-    /// Back is live on Steps 2–5 — off on Step 1 (no earlier screen) and off
-    /// on Step 4 while the copy runs (brief; Q20–Q27).
+    /// Back is live on Steps 2–5 — off on Step 1 (no earlier screen), off on
+    /// Step 4 while the copy runs (brief; Q20–Q27), and off while the
+    /// deletion runs (Q32: Step 5's chrome is inert then). The footer and
+    /// the Wizard menu read this one gate.
     var canGoBack: Bool {
+        if deleteInProgress { return false }
         switch step {
-        case .connect: false
-        case .progress: !runInProgress
-        default: true
+        case .connect: return false
+        case .progress: return !runInProgress
+        default: return true
         }
     }
 
@@ -410,11 +447,13 @@ final class WizardModel: ObservableObject {
 
     /// Continue on the current step. Gates mirror the per-screen button
     /// disabling; the button is the primary gate, this guards behind it.
-    /// Destination has no gate — the default counts as chosen (Q19). Step 4
-    /// continues only after the copy finished (Q21).
+    /// Step 2 needs a non-empty selection, destination has no gate — the
+    /// default counts as chosen (Q19), Step 4 continues only after the copy
+    /// finished (Q21).
     func next() {
         switch step {
         case .connect: guard deviceConnected, !deviceLocked else { return }
+        case .photos: guard scopeTotal > 0 else { return }
         case .progress: guard copyDone else { return }
         default: break
         }
@@ -605,6 +644,8 @@ final class WizardModel: ObservableObject {
         exportTask?.cancel()
         refreshTask?.cancel()
         isRefreshing = false
+        refreshMinimumElapsed = false
+        deviceRefreshing = false
         run = .idle
         lastRunError = nil
         cancelResult = nil
