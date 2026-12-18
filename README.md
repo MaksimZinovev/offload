@@ -121,6 +121,8 @@ Photos → Settings → General). Exports in `year/month` folders inside the fol
 | `swift run` | Run the app — real iPhone mode is the default; `OFFLOAD_DEVICE=off swift run` for the demo |
 | `sh scripts/make-app.sh` | Build + assemble `.build/Offload.app` (bundle identity) |
 | `sh scripts/test.sh` | Run the unit tests (`OffloadKitTests`, Swift Testing). On a CommandLineTools-only toolchain the script adds the `-F`/rpath flags that `Testing.framework` needs; with full Xcode plain `swift test` also works. |
+| `sh scripts/check.sh` | Minimum checks from `AGENTS.md`: `swift build`, the unit tests, and the import boundaries (no Photos import; ImageCaptureCore only in `DeviceSource.swift`; OffloadKit Foundation-only). |
+| `sh scripts/snap.sh [out-dir]` | Build the bundle and capture light/dark window snapshots of all 5 steps plus state captures under `<out>/states/` (default `/tmp/offload-shots`). Needs Screen Recording permission for the shell. |
 | `swift run Offload --selftest` | Headless check of the delete and selection rules on a temp folder (real file sizes); exits 0 on all pass. In the bundle: `.build/Offload.app/Contents/MacOS/Offload --selftest`. |
 | `swift package clean` | Clean build artifacts (disk is tight) |
 
@@ -146,9 +148,10 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
   gets PhotoKit "authorized-but-empty" silently; always launch via
   `.build/Offload.app`. Also check which library is *designated* in
   Photos → Settings → General — PhotoKit reads the system library only.
-- **Counts stay 0 while enumerating** — the device catalog lands in one
-  batch (`deviceDidBecomeReady(withCompleteContentCatalog:)`); on large
-  camera rolls give it a moment.
+- **Counts show "…" and the panel says "Scanning iPhone…"** — the device
+  catalog is still loading (it lands in one batch at
+  `deviceDidBecomeReady(withCompleteContentCatalog:)`); on large camera rolls
+  give it a moment. Counts appear when the catalog completes.
 
 ## Architecture (short)
 

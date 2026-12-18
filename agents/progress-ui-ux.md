@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 06:00
+**Last Updated:** 2026-12-18 07:00
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** UI/UX pass A + C — snapshot baseline, one title per screen and wording, real states, native window and keys
 
@@ -41,16 +41,21 @@
   - `WizardShell`: build stamp moved from footer overlay (9 pt `.offset`) to left-panel bottom after `Spacer` at `.caption.monospaced()` (10 pt, secondary); footer overlay removed; footer button uses `model.primaryEnabled`
   - `Snapshot`: optional `OFFLOAD_SNAPSHOT_SIZE=WxH` (min 760×560) + forces content size on launch; `scripts/snap.sh` captures 10 standard + 8 states (incl. large 1000×700 step 2, light + dark), clears saved window-frame defaults at the end
   - Verified: `sh scripts/check.sh` 16/16 + imports; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m4` (18 PNGs); pi-main viewed light step1/step5, dark step1, large step2: stamp visible in panel on every step, footer clean, green zoom enabled, large layout sane; Alpha AX-verified resizing (set size 1000×700) and menu enable vectors across all steps + ⌘]/⌘[/⇧⌘] navigation. Not tested: real phone paths; modal-dialog shortcut behavior; VoiceOver menu labels.
+- [x] **M5 accepted — final verification (pi-main, 2026-12-18)**
+  - `sh scripts/check.sh` → build OK, 16/16 tests, imports OK
+  - `sh scripts/make-app.sh` + bundle `--selftest` → `selftest: 12 passed, 0 failed`
+  - `sh scripts/snap.sh /tmp/offload-shots/final` → 10 standard + 8 state PNGs; viewed final light step1 + step5: stamp `Offload 0.2.0 · 3bd8bc0` at panel bottom, footer clean, step 5 has no idle bar
+  - `git diff --check` clean; `MockEngine.swift` and `OffloadKit` unchanged vs `b0443a7`; no Photos import; `ImageCaptureCore` only in `DeviceSource.swift`; normal launch alive after 2 s
+  - README updated: dev commands for `check.sh` + `snap.sh`, troubleshooting scanning line; AGENTS map updated
 
 ### What's In Progress
 
-- [ ] M5 — final verification: snapshots before/after, tests, selftest, mock unchanged, AGENTS/README/progress docs, final report
-  - Details: rerun `sh scripts/snap.sh /tmp/offload-shots/final`, compare with baseline + M2/M3/M4; `sh scripts/check.sh`, bundle `--selftest`, import discipline, mock data unchanged, `git diff --check`
+- Nothing. Epic complete (M1–M5). Branch `ui/ux-pass`; not pushed.
   - Blockers: none
 
 ### What's Next
 
-1. Complete M5, then report delivered vs verified vs unresolved to the user (no push unless asked).
+1. User decides: push branch / open PR (not done), or continue with track B (tokens/restyle/Journal pilot — not in scope).
 
 ## Blockers / Risks
 
@@ -74,6 +79,7 @@
 ## Files Modified This Session
 
 - `agents/progress-ui-ux.md` — this progress file (new)
+- `README.md` — dev commands rows for `check.sh`/`snap.sh`; scanning troubleshooting line (M5)
 - `Sources/Offload/Snapshot.swift` — snapshot mode (new)
 - `Sources/Offload/OffloadApp.swift` — `Snapshot.start()` after activation (M1); model owned by App, resizable window, `WizardCommands` menu (M4)
 - `Sources/Offload/WizardModel.swift` — snapshot-mode state (M1/M3), scanning mirror (M3), `primaryEnabled` (M4)
@@ -92,10 +98,11 @@
 
 ## Evidence of Completion
 
-- [x] Tests pass: `sh scripts/test.sh` (16/16) — pi-main, 2026-12-18
-- [x] Build clean: `swift build` (M1, 2026-12-18)
-- [x] Self-test: bundle `--selftest` (12/12) — Alpha M1, 2026-12-18
-- [x] Snapshots: baseline 5 steps × light/dark captured (`/tmp/offload-shots/baseline`) — M1 accepted; after-snapshots pending M5
+- [x] Tests pass: `sh scripts/check.sh` (16/16 + imports) — pi-main, 2026-12-18
+- [x] Build clean: `swift build` — M5 final
+- [x] Self-test: bundle `--selftest` (12/12) — M5 final
+- [x] Snapshots: baseline (`/tmp/offload-shots/baseline`, 10) + final (`/tmp/offload-shots/final`, 10 standard + 8 states) — M5 final; reviewed light/dark incl. scanning, empty selection, large window
+- [x] Mock/OffloadKit unchanged vs `b0443a7`; normal launch alive; no commit pending after M5 docs commit
 
 ## Notes for Next Session
 
