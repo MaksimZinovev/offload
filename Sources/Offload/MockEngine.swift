@@ -1,4 +1,5 @@
 import Foundation
+import OffloadKit
 import PhotosExportCore
 
 /// Placeholder engine, shaped like the real call:

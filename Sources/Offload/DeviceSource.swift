@@ -1,5 +1,6 @@
 import Foundation
 import ImageCaptureCore
+import OffloadKit
 import PhotosExportCore
 import UniformTypeIdentifiers
 
@@ -62,8 +63,6 @@ final class DeviceSource: NSObject, ObservableObject {
     /// The request's file list in order — the per-photo reasons report in
     /// the order the user saw them (a Set's order would be arbitrary).
     private var deleteRequestedNames: [String] = []
-
-    private enum ItemKind { case photo, video, other }
 
     /// One iPhone is the shape of the product; extra cameras stay ignored.
     /// The default browsedDeviceTypeMask already covers USB-attached cameras
@@ -176,7 +175,7 @@ final class DeviceSource: NSObject, ObservableObject {
         camera?.requestOpenSession()
     }
 
-    private static func itemKind(_ item: ICCameraItem) -> ItemKind {
+    private static func mediaKind(_ item: ICCameraItem) -> MediaKind {
         guard let uti = item.uti, let type = UTType(uti) else { return .other }
         if type.conforms(to: .movie) { return .video }
         if type.conforms(to: .image) { return .photo }
@@ -198,7 +197,7 @@ final class DeviceSource: NSObject, ObservableObject {
             let mediaFiles = camera.mediaFiles ?? []
             snap.itemCount = mediaFiles.count
             for item in mediaFiles {
-                switch Self.itemKind(item) {
+                switch Self.mediaKind(item) {
                 case .photo: snap.photoCount += 1
                 case .video: snap.videoCount += 1
                 case .other: break
@@ -231,34 +230,22 @@ final class DeviceSource: NSObject, ObservableObject {
         // missing creation date → skipped (never crashed, never attempted);
         // destination YYYY/MM from the capture date; ICC saves with the
         // item's native filename (ICSaveAsFilename not set).
-        let calendar = Calendar.current
-        var preparedItems: [(file: ICCameraFile, isVideo: Bool, date: Date, directory: URL)] = []
-        for item in mediaFiles {
-            guard let file = item as? ICCameraFile,
-                  let date = file.creationDate,
-                  let year = calendar.dateComponents([.year, .month], from: date).year,
-                  let month = calendar.dateComponents([.year, .month], from: date).month
-            else { continue }
-            let isVideo: Bool
-            switch Self.itemKind(item) {
-            case .photo: isVideo = false
-            case .video: isVideo = true
-            case .other: continue // audio/sidecars: not this product's media
-            }
-            let directory = target
-                .appendingPathComponent(String(year))
-                .appendingPathComponent(String(format: "%02d", month))
-            preparedItems.append((file, isVideo, date, directory))
+        let catalog: [(file: ICCameraFile, item: CatalogItem)] = mediaFiles.compactMap { raw in
+            guard let file = raw as? ICCameraFile else { return nil }
+            return (file, CatalogItem(
+                name: file.name ?? "",
+                kind: Self.mediaKind(raw),
+                creationDate: file.creationDate
+            ))
         }
-        switch selection {
-        case .latest(let count):
-            // Real device semantics: the 10 most recent by capture date (this
-            // supersedes the .currentYear approximation for the device path;
-            // the engine's file-source path keeps .currentYear).
-            preparedItems.sort { $0.date > $1.date }
-            preparedItems = Array(preparedItems.prefix(count))
-        case .years(let years):
-            preparedItems = preparedItems.filter { years.contains(calendar.component(.year, from: $0.date)) }
+        let selected = SelectionRules.selectedIndices(of: catalog.map(\.item), selection: selection)
+        var preparedItems: [(file: ICCameraFile, isVideo: Bool, date: Date, directory: URL)] = []
+        for index in selected {
+            let entry = catalog[index]
+            guard let date = entry.item.creationDate,
+                  let directory = SelectionRules.folderURL(target: target, date: date)
+            else { continue }
+            preparedItems.append((entry.file, entry.item.kind == .video, date, directory))
         }
 
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
@@ -282,13 +269,13 @@ final class DeviceSource: NSObject, ObservableObject {
             // M5.1 skip-existing: a same-name file already in the year/month
             // folder is done — no second download, the progress event
             // advances, never a failure (a rerun copies only what is missing).
-            if let name = prepared.file.name, !name.isEmpty,
-               FileManager.default.fileExists(atPath: prepared.directory.appendingPathComponent(name).path) {
+            let name = prepared.file.name ?? ""
+            if SelectionRules.isAlreadyCopied(name: name, in: prepared.directory) {
                 exportedCount += 1
                 // Skip-existing (M5.1) still means "the copy is on disk" —
                 // it joins the delete candidate list (IC3).
                 let url = prepared.directory.appendingPathComponent(name)
-                copiedFiles.append(CopiedFile(phoneName: name, folderURL: url, folderSize: Self.fileSize(at: url)))
+                copiedFiles.append(CopiedFile(phoneName: name, folderURL: url, folderSize: FileSize.at(url)))
                 onEvent(.assetExported(index: index, total: preparedItems.count, isVideo: prepared.isVideo))
                 continue
             }
@@ -329,7 +316,7 @@ final class DeviceSource: NSObject, ObservableObject {
                 copiedFiles.append(CopiedFile(
                     phoneName: prepared.file.name ?? "?",
                     folderURL: url,
-                    folderSize: Self.fileSize(at: url)
+                    folderSize: FileSize.at(url)
                 ))
                 onEvent(.assetExported(index: index, total: preparedItems.count, isVideo: prepared.isVideo))
             }
@@ -364,21 +351,15 @@ final class DeviceSource: NSObject, ObservableObject {
     /// Catalog 0/incomplete shows the live count as-is — never a placeholder.
     func selectionCount(for selection: DeviceSelection) -> Int {
         guard let camera, camera.hasOpenSession, let mediaFiles = camera.mediaFiles else { return 0 }
-        let calendar = Calendar.current
-        var eligibleDates: [Date] = []
-        for item in mediaFiles {
-            guard let file = item as? ICCameraFile, let date = file.creationDate,
-                  Self.itemKind(item) != .other else { continue }
-            eligibleDates.append(date)
+        let items = mediaFiles.compactMap { raw -> CatalogItem? in
+            guard let file = raw as? ICCameraFile else { return nil }
+            return CatalogItem(
+                name: file.name ?? "",
+                kind: Self.mediaKind(raw),
+                creationDate: file.creationDate
+            )
         }
-        switch selection {
-        case .latest(let count):
-            // N most recent by capture date → min(N, eligible).
-            return min(count, eligibleDates.count)
-        case .years(let years):
-            let yearSet = Set(years)
-            return eligibleDates.filter { yearSet.contains(calendar.component(.year, from: $0)) }.count
-        }
+        return SelectionRules.selectedIndices(of: items, selection: selection).count
     }
 
     /// ICC callbacks arrive off-main; all state above is main-actor.
@@ -388,13 +369,6 @@ final class DeviceSource: NSObject, ObservableObject {
         } else {
             Task { @MainActor in body() }
         }
-    }
-
-    /// Byte size on disk; 0 when the file vanished mid-run (honest: the Q28
-    /// delete check reads fresh attributes anyway at delete time).
-    private static func fileSize(at url: URL) -> Int {
-        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
-        return (attrs?[.size] as? UInt64).map(Int.init) ?? 0
     }
 
     // MARK: - Delete the copied photos (IC3; the screen work is M8)
@@ -435,25 +409,16 @@ final class DeviceSource: NSObject, ObservableObject {
             return
         }
         var byName: [String: [ICCameraFile]] = [:]
+        var phoneCatalog: [CatalogItem] = []
         for item in mediaFiles {
             if let file = item as? ICCameraFile {
                 byName[file.name ?? "", default: []].append(file)
+                phoneCatalog.append(CatalogItem(name: file.name ?? "", phoneSize: Int(file.fileSize)))
             }
         }
-        var verified: [ICCameraFile] = []
-        var checkedOut: [NotDeletedFile] = []
-        for photo in copied {
-            let matches = byName[photo.phoneName] ?? []
-            guard matches.count == 1, let phoneFile = matches.first else {
-                checkedOut.append(NotDeletedFile(name: photo.phoneName, reason: "not found on the phone"))
-                continue
-            }
-            if Int(phoneFile.fileSize) == Self.fileSize(at: photo.folderURL) {
-                verified.append(phoneFile)
-            } else {
-                checkedOut.append(NotDeletedFile(name: photo.phoneName, reason: "the copy is not complete"))
-            }
-        }
+        let verification = DeleteRules.verify(copied: copied, phoneFiles: phoneCatalog)
+        let verified = verification.verified.compactMap { byName[$0]?.first }
+        let checkedOut = verification.notDeleted
         continuation.yield(.started(total: verified.count))
         guard !verified.isEmpty else {
             // Everything failed the check: nothing leaves the app (Q28).
@@ -494,25 +459,16 @@ final class DeviceSource: NSObject, ObservableObject {
         checkedOut: [NotDeletedFile],
         continuation: AsyncStream<DeleteEvent>.Continuation
     ) {
-        let deleted = (result[.successful] ?? []).compactMap { $0.name }
-        var reasons = deleteFailReasons
-        for item in result[.canceled] ?? [] {
-            if let name = item.name { reasons[name] = "the deletion was canceled" }
-        }
-        for item in result[.failed] ?? [] {
-            if let name = item.name { reasons[name] = reasons[name] ?? "the phone refused the deletion" }
-        }
-        let deletedNames = Set(deleted)
-        var notDeleted = checkedOut
-        for name in deleteRequestedNames where !deletedNames.contains(name) {
-            notDeleted.append(NotDeletedFile(
-                name: name,
-                reason: reasons[name]
-                    ?? error.map { ($0 as NSError).localizedDescription }
-                    ?? "the phone refused the deletion"
-            ))
-        }
-        finishDelete(continuation: continuation, deleted: deleted, notDeleted: notDeleted)
+        let outcome = DeleteRules.classify(
+            successful: (result[.successful] ?? []).compactMap { $0.name },
+            canceled: (result[.canceled] ?? []).compactMap { $0.name },
+            failed: (result[.failed] ?? []).compactMap { $0.name },
+            requested: deleteRequestedNames,
+            failReasons: deleteFailReasons,
+            errorDescription: error.map { ($0 as NSError).localizedDescription },
+            checkedOut: checkedOut
+        )
+        finishDelete(continuation: continuation, deleted: outcome.deleted, notDeleted: outcome.notDeleted)
     }
 
 
@@ -652,12 +608,6 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
 
 // MARK: - Download types (IC2)
 
-/// Screen-5 selection in real device semantics (see DeviceSource.download).
-enum DeviceSelection {
-    case latest(Int)
-    case years([Int])
-}
-
 /// Failures that abort a device download run into the wizard's catch.
 enum DeviceDownloadError: Error {
     /// No ICCameraDevice with an open session at export time.
@@ -671,26 +621,7 @@ private struct DownloadResult {
     let error: Error?
 }
 
-// MARK: - Deletion types (IC3; no ImageCaptureCore types in the value type)
-
-/// One photo this run copied — the delete candidate (Q28's pair: phone
-/// name ↔ folder file). A value type; it carries no device references —
-/// the Q32 check deliberately re-finds the phone file at delete time.
-struct CopiedFile {
-    /// The exact file name on the phone.
-    let phoneName: String
-    /// Where the copy lives in the destination year/month folder.
-    let folderURL: URL
-    /// The folder file's byte size when the copy ended.
-    let folderSize: Int
-}
-
-/// A photo that was not deleted, with the short reason (Q32: each non-
-/// deleted photo reports a reason).
-struct NotDeletedFile {
-    let name: String
-    let reason: String
-}
+// MARK: - Deletion event (IC3; the value types live in OffloadKit)
 
 /// Deletion events — same stream shape as the copy (Q32).
 enum DeleteEvent {

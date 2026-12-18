@@ -120,6 +120,8 @@ Photos → Settings → General). Exports in `year/month` folders inside the fol
 | `swift build` | Build (debug) |
 | `swift run` | Run the app — real iPhone mode is the default; `OFFLOAD_DEVICE=off swift run` for the demo |
 | `sh scripts/make-app.sh` | Build + assemble `.build/Offload.app` (bundle identity) |
+| `sh scripts/test.sh` | Run the unit tests (`OffloadKitTests`, Swift Testing). On a CommandLineTools-only toolchain the script adds the `-F`/rpath flags that `Testing.framework` needs; with full Xcode plain `swift test` also works. |
+| `swift run Offload --selftest` | Headless check of the delete and selection rules on a temp folder (real file sizes); exits 0 on all pass. In the bundle: `.build/Offload.app/Contents/MacOS/Offload --selftest`. |
 | `swift package clean` | Clean build artifacts (disk is tight) |
 
 Photo-source gates (read once at launch):
@@ -157,6 +159,7 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
   run's copied photos (each photo verified in the folder first — same size)
 - `MockEngine` — demo engine mirroring the real call shape; simulates the
   copy and the deletion
+- `OffloadKit` (SPM target) — pure selection, folder-layout, skip-existing and delete-verification rules; no ImageCaptureCore; unit tests in `Tests/OffloadKitTests`
 - `PhotosExportCore` (SPM, `from: "0.1.0"`) — the real Photos-library engine
 - Screens: `Sources/Offload/Screens/*.swift` (one view per wizard step)
 

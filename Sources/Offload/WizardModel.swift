@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import OffloadKit
 import PhotosExportCore
 
 /// The wizard's state machine. Single-threaded on the main actor; all state
