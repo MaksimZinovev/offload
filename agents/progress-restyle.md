@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 15:04
+**Last Updated:** 2026-12-18 15:36
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Bounded visual restyle pilot — design-from-app on Journal.app, shell first
 
@@ -10,46 +10,53 @@
 
 ### What's Done
 
-- [x] User decisions (2026-12-18): branch `ui/restyle` from merged main `1636415`; use Journal.app via `design-from-app` as bounded pilot; Alpha dismisses Journal onboarding + creates 2 sample entries; first target = shell; allow brief appearance toggle for light/dark captures; keep 760×560 window; defer kit gallery; tokenization may include mechanical zero-visual-change pass on all 5 screens.
+- [x] User decisions (2026-12-18): branch `ui/restyle` from merged main `1636415`; use Journal.app via `design-from-app` as bounded pilot; Alpha dismisses Journal onboarding + creates 2 sample entries; first target = shell; allow brief appearance toggle for light/dark captures; keep 760×560 window; defer kit gallery; screens stay unchanged.
 - [x] Design skills copied locally (gitignored) to `.pi/skills/bama/`: added `design-from-app` (+ `measuring.md`, `scripts/measure.swift`, `scripts/compare.swift`) and `design-kit` (+ `kit-spec.md`, `parts.md`).
 - [x] Alpha greeted, acknowledged, read skills, inspected Offload UI read-only, and received M1 brief.
-- [x] `agents/progress-restyle.md` created.
-- [x] **M1 accepted (pi-main reviewed, 2026-12-18)** — Journal reference captures + `design/KIT.md` measurements:
+- [x] **M1 accepted (pi-main reviewed, 2026-12-18)** — Journal reference captures + `design/KIT.md` measurements, committed `0c047e3`:
   - `design/reference/journal-dark.png` and `journal-light.png`: Journal main window with 2 sample entries, active window, 918×750 pt @2x (1836×1500 px), window-only capture. Light/dark verified; system appearance restored to dark (`dark mode = true`); Journal window position restored.
   - Sample entries created by Alpha in Journal (to delete later): `Morning walk` — `Left the house before sunrise and walked to the park. The air smelled like rain.`; `Weekend plan` — `Visit the farmers market on Saturday. Then cook soup and read on the couch.`
-  - `design/KIT.md`: measured palette, meaning tokens, metrics, motion, type roles, icons, window notes, and shell parts. Key findings: Journal surfaces are translucent over wallpaper → Offload uses measured midpoint opaque surfaces (marked adapted); stable ink/accent/card/divider/selection colors copied. Sidebar width adapted from 200 to 248 at Offload 760×560 so longest value row fits; native title bar and 760×560 kept; Journal brand/Insights gradient/Places map/3-column layout/Liquid Glass not copied.
+  - `design/KIT.md`: measured palette, meaning tokens, metrics, motion, type roles, icons, window notes, and shell parts. Key findings: Journal surfaces are translucent over wallpaper → Offload uses measured midpoint opaque surfaces (marked adapted); stable ink/accent/card/divider/selection colors copied. Sidebar width initially adapted to 248, then refined to 268 in M2 to account for row insets; native title bar and 760×560 kept; Journal brand/Insights gradient/Places map/3-column layout/Liquid Glass not copied.
   - No Offload source changes. pi-main re-ran `measure info` (1836×1500 = 918×750 @2x) and `hline` (sidebar x 8..207) and viewed both reference PNGs.
-
-### What's In Progress
-
-- [x] **M2 accepted (pi-main reviewed, 2026-12-18)** — Offload DesignKit tokens + shell restyle:
+- [x] **M2 accepted (pi-main reviewed, 2026-12-18)** — Offload DesignKit tokens + shell restyle, committed `1f23295`:
   - New `Sources/Offload/DesignKit/Tokens.swift` (Palette raw hex only here; Ink meaning light/dark; KitType; Metric; Motion; KitIcon; Color helpers; macOS 13-safe), `Components/KitButtons.swift` (primary/secondary/fold button styles with hover/pressed/focused/disabled), `Components/KitSidebarParts.swift` (panel, device card, fold header, value row, checklist row), `Components/KitContentParts.swift` (hairline, pips, step header, build stamp).
   - `Sources/Offload/WizardShell.swift` restyled: 268 pt inset sidebar panel (radius 18, `Ink.sidebar`), `Ink.content` column with 20 pt margins, 26 pt step header + 8×8 pips, footer buttons via kit styles, build stamp pinned bottom; all strings/gates/busy/accessibility/menu behavior preserved.
   - `scripts/check.sh`: token boundary checks (Palette only in Tokens.swift; no raw hex/Color(red/.font(/systemName:/raw radii/durations in DesignKit + WizardShell; screens out of scope for pilot).
   - `design/KIT.md` synced to code: sidebar 268, compact sidebar rhythm (value/fold rows 20, gaps 8–12, card padding 10) to fit 560 pt; overlay tokens documented; all adapted values marked.
   - Untouched: `Screens/*`, `OffloadApp.swift`, `WizardModel.swift`, `Snapshot.swift`, `DeviceSource.swift`, `MockEngine.swift`, `OffloadKit`, `scripts/snap.sh`.
   - Verified by pi-main: `sh scripts/check.sh` build + 16/16 + imports + token checks; bundle selftest 12/12; viewed `restyle-m2` light/dark step1, light step5, light scanning step1; rows stay put, busy line fits, build stamp visible; `git diff --check` clean.
-  - Minor polish deferred to M3: `check.sh` final echo still says only "build, tests, and import boundaries OK" (should mention token checks); `WizardShell` header comment references old M3–M6 screen plan; screen controls (Step 2 toggles accent, Step 5 default gray buttons) remain visually old by design (pilot shells only).
+- [x] **M3 accepted (pi-main verified, 2026-12-18)** — final polish + verification, committed `6269bb6`:
+  - `scripts/check.sh` success line includes token checks; `WizardShell` header comment uses pilot-scoped wording.
+  - Alpha verification: check.sh build + 16/16 + imports + token checks; bundle `--selftest` 12/12; `restyle-m3` 10 + 10 PNGs; AX/menu smoke: Step 1/2/3 Wizard menu enable vectors correct and Continue/Back navigation works.
+  - pi-main independent final verification after commit: `sh scripts/check.sh` OK (16/16 + imports + token checks); `sh scripts/make-app.sh` + bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/restyle-final` → 10 + 10 PNGs; viewed final light step1/2/5 and dark step1/2; confirmed build stamp `6269bb6`, no clipping, all sidebar blocks + busy line fit, calm light/dark palette, accent pips/buttons.
+  - `git diff --name-only main...HEAD` confirms `Screens/*`, `MockEngine.swift`, `OffloadKit`, `Tests`, `scripts/snap.sh`, `OffloadApp.swift`, `WizardModel.swift`, `Snapshot.swift`, `DeviceSource.swift` unchanged.
+  - Known cosmetic follow-up (out of pilot scope): Step 2 Toggle checkboxes use system blue accent vs shell violet; Step 5/body buttons keep old gray style. Resolve in a later screen-restyle epic.
+
+### What's In Progress
+
+- Nothing. Bounded Journal pilot epic complete (M1–M3); branch `ui/restyle` local, unpushed.
 
 ### What's Next
 
-1. Paused awaiting user compaction of Alpha (hub context 23% after M2; user chose compact before M3).
-2. M3 — final verification: fix tiny polish (check.sh success line mentions token checks; stale M3–M6 comment), rebuild bundle after M2 commit, re-run check/selftest/snap, review light/dark + states, close pilot and report.
+1. User review of `/tmp/offload-shots/restyle-final` snapshots; decide whether to push branch / open PR.
+2. Optional next epic (out of pilot): restyle step screens using DesignKit (fix toggle accent/body buttons), optionally kit gallery.
+3. Journal sample entries remain in Journal until user deletes them: `Morning walk` and `Weekend plan`.
 
 ## Blockers / Risks
 
-- [ ] Risk: Journal onboarding / sample-entry creation may hit Apple ID or UI blocks — Alpha stops and reports; fallback options already discussed with user.
-- [ ] Risk: macOS 26-only BAMA sample APIs — only macOS 13-safe SwiftUI.
-- [ ] Risk: snapshot contract 10 standard + 10 state PNGs — keep unchanged; no gallery in pilot.
-- [ ] Risk: existing behavior/copy/mock data must not change; no `import Photos`; ImageCaptureCore only in `DeviceSource.swift`; OffloadKit Foundation only.
+- [x] Risk: Journal onboarding / sample-entry creation — cleared; Alpha dismissed via Not Now, created 2 entries, no sign-in needed.
+- [ ] Risk: macOS 26-only BAMA sample APIs — avoided; only macOS 13-safe SwiftUI used.
+- [ ] Risk: snapshot contract 10 standard + 10 state PNGs — kept unchanged; no gallery in pilot.
+- [ ] Risk: existing behavior/copy/mock data must not change — verified unchanged; no `import Photos`; ImageCaptureCore only in `DeviceSource.swift`; OffloadKit Foundation only.
 
 ## Decisions Made
 
 - **Bounded pilot scope:** measure Journal (tokens/parts) → Offload token set → restyle shell first → review before wider restyle. Not a pixel clone; Journal's 3-column writing layout, brand, logo, Liquid Glass (macOS 26-only) are not transferred.
-- **First screen = shell:** left panel, cards/rows, typography, footer buttons, window feel; step bodies stay visually unchanged in M2 (mechanical tokenization only if zero visual change).
-- **Window stays 760×560** min/default; Journal tokens adapted, adaptations noted in `design/KIT.md`.
+- **First screen = shell:** left panel, cards/rows, typography, footer buttons, window feel; step screens keep their current layouts in this pilot.
+- **Window stays 760×560** min/default; Journal tokens adapted, adaptations noted in `design/KIT.md`. Sidebar width 268 at 760 so longest value row fits with row insets; compact sidebar rhythm to fit 560 pt height.
 - **Gallery deferred** for this pilot; no `OFFLOAD_KIT_GALLERY` work unless requested.
 - **Appearance toggle approved:** Alpha captures dark, briefly switches light, restores dark. Window-only captures; no full-screen fallback.
+- **Token boundary check scoped to shell/kit:** screens intentionally outside token greps for this pilot; shell/DesignKit contain no raw values outside Tokens.swift.
 
 ## Files Modified This Session
 
@@ -58,17 +65,19 @@
 - `design/reference/journal-dark.png`, `design/reference/journal-light.png` — Journal reference captures (M1)
 - `Sources/Offload/DesignKit/Tokens.swift` — palette/meaning/scales/icons/helpers (M2)
 - `Sources/Offload/DesignKit/Components/{KitButtons,KitSidebarParts,KitContentParts}.swift` — shell parts (M2)
-- `Sources/Offload/WizardShell.swift` — shell restyle using DesignKit (M2)
-- `scripts/check.sh` — token boundary checks (M2)
+- `Sources/Offload/WizardShell.swift` — shell restyle using DesignKit (M2); pilot-scoped comment (M3)
+- `scripts/check.sh` — token boundary checks (M2); success line mentions token checks (M3)
 - `.pi/skills/bama/design-from-app/*`, `.pi/skills/bama/design-kit/*` — local-only skills (gitignored)
 
 ## Evidence of Completion
 
-- [ ] M1: reference PNGs + measured KIT.md
-- [ ] M2: shell restyle + tokens
-- [ ] M3: checks, snapshots, review
+- [x] M1: reference PNGs + measured KIT.md (`0c047e3`); light/dark restored, measurements re-checked.
+- [x] M2: DesignKit tokens + shell restyle (`1f23295`); check 16/16 + token checks; selftest 12/12; snapshots 10+10.
+- [x] M3: polish (`6269bb6`); final check 16/16, selftest 12/12, snapshots `/tmp/offload-shots/restyle-final` 10+10, screens/MockEngine untouched; AX menu smoke passed.
 
 ## Notes for Next Session
 
-- Branch `ui/restyle` from `main` @ `1636415`; PR #1 merged as `1636415`.
-- Alpha context usage ~35–40k tokens at M1 start; remind user to compact before next milestone if ≥20%.
+- Branch `ui/restyle` commits: `0c047e3` (M1), `1f23295` (M2), `3ec58e4` (checkpoint docs), `6269bb6` (M3 polish); based on `main` `1636415` (PR #1 merged).
+- Final snapshots: `/tmp/offload-shots/restyle-final` (20 PNGs); earlier `restyle-m2` and `restyle-m3`.
+- Alpha was compacted after M2 and finished M3 at low context (~8% hub).
+- Journal sample entries remain for user deletion.
