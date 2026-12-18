@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 03:10
+**Last Updated:** 2026-12-18 04:00
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** UI/UX pass A + C — snapshot baseline, one title per screen and wording, real states, native window and keys
 
@@ -23,10 +23,17 @@
   - `scripts/snap.sh` (new, executable, POSIX sh): builds bundle, captures 10 window-only PNGs (light/dark × steps 1–5) via `screencapture -x -l<windowid>`, cleans up
   - Baseline PNGs: `/tmp/offload-shots/baseline/{light,dark}-step{1..5}.png` (all 1744×1408). Pi-main viewed light-step1/5 and dark-step2: active windows, light vs dark correct, each step distinct; baseline shows the target issues (duplicated titles, idle progress bar on step 5, build stamp clipped under footer buttons)
   - Alpha evidence: `swift build` exit 0; `sh scripts/snap.sh /tmp/offload-shots/baseline` exit 0 (10 PNGs); `sh scripts/test.sh` 16/16; bundle `--selftest` 12/12; imports clean (ImageCaptureCore only in DeviceSource.swift; no Photos). Pi-main re-ran `swift build`, `sh scripts/test.sh` 16/16 and `sh scripts/snap.sh /tmp/offload-shots/verify-m1` (10 PNGs, no leftover process/temp dirs)
+- [x] **AGENTS.md updated (dotplan, pi-main, commit `2e1fbf3`)** — `AGENTS.md` now: Working here, Map, Rules (reason + check), Checks table; added `CLAUDE.md` (`@AGENTS.md`) and `scripts/check.sh`; existing rules preserved (skills first, no-commit for implementers, build truth, batch edits, platform facts, source boundaries)
+- [x] **M2 accepted (pi-main reviewed, 2026-12-18)** — one title per screen + wording glossary:
+  - `agents/GLOSSARY.md` (new): Term | Means | Not — photo, video, export/copy, destination folder, delete, iPhone
+  - Step titles: Connect iPhone / Select photos / Select destination / Export photos / Delete photos; checklist 4–5 aligned to "photos"
+  - Duplicate body headings removed/replaced with one instruction per screen; Step 4 ready state gets "Copy the selected photos to the destination folder."; result line "N photos not copied" ("1 photo not copied" singular)
+  - `DeviceSource` not-deleted reason "the photo is no longer on the phone" (fixture inputs in SelfTest/Tests aligned; behavior unchanged)
+  - Verified: `sh scripts/check.sh` (16/16 + imports); bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m2` 10 PNGs; pi-main viewed light step 2–5 and dark step 4: one header title, consistent wording, no clipping
 
 ### What's In Progress
 
-- [ ] M2 — one title per screen + wording/glossary (idea 2) — paused: Alpha context ~50–55%, user notified to compact before M2
+- [ ] M3 — real states: scanning label, disabled Continue reasons, no idle progress bar on step 5 (idea 5) — ready to start; Alpha context ~64%, user notified to compact before M3
   - Blockers: context compaction of Alpha's session
 
 ### What's Next
@@ -47,6 +54,8 @@
 
 - **Scope cut**: A + C only, ideas 1, 2, 5, 6. Track C covers the snapshot harness and verification (build, tests, selftest, mock unchanged); grid lint/probes and tokens are part of idea 7 (track B) and stay out for now.
 - **Title/wording direction**: use "photos" as the one user-facing term (matches the README, the user's own UX notes, and the delete dialog); step titles and checklist align to it. Status checklist remains (its removal belongs to idea 4, not chosen).
+- **Copy pass details (M2)**: header is the one title per screen; each screen keeps at most one instruction; singular "1 photo not copied"; `DeviceSource` `.fileMissing` reason now says "photo". Q26's "files" labels are superseded by `agents/GLOSSARY.md`.
+- **Snapshot scale**: M1 baseline captured at 1744×1408 (2x); one M2 pass came out 872×704 (1x, display scale differed that run); later captures at 1744×1408. Not a code change; compare content, not pixel size across runs.
 - **Build stamp**: move from the footer overlay (9 pt, `.offset`) to the bottom of the left panel at 10 pt or larger, still visible on every screen (keeps the APP1.1 always-visible build identity).
 - **Window**: resizable with a minimum size of 760×560 (content layout must survive resizing).
 
@@ -56,8 +65,15 @@
 - `Sources/Offload/Snapshot.swift` — snapshot mode (new)
 - `Sources/Offload/OffloadApp.swift` — `Snapshot.start()` after activation
 - `Sources/Offload/WizardModel.swift` — snapshot-mode demo state + requested step
-- `Sources/Offload/WizardShell.swift` — `.onAppear` fold default for snapshot steps
+- `Sources/Offload/WizardShell.swift` — `.onAppear` fold default for snapshot steps (M1); titles and checklist texts (M2)
 - `scripts/snap.sh` — light/dark snapshot script (new)
+- `scripts/check.sh` — build + tests + import boundary check (new, AGENTS.md)
+- `AGENTS.md` — dotplan shape (Map, Rules, Checks)
+- `CLAUDE.md` — `@AGENTS.md` (new)
+- `agents/GLOSSARY.md` — UI terms (new, M2)
+- `Sources/Offload/Screens/*.swift` — copy pass: one title per screen, "photos" wording (M2)
+- `Sources/Offload/DeviceSource.swift` — `.fileMissing` reason says "photo" (M2)
+- `Sources/Offload/SelfTest.swift`, `Tests/OffloadKitTests/OffloadKitTests.swift` — fixture texts aligned to "photo" (M2)
 - `.pi/skills/bama/*` — local-only BAMA skills (gitignored, not committed)
 
 ## Evidence of Completion

@@ -12,7 +12,7 @@ struct ConfirmView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Delete exported files from iPhone?")
+            Text("Delete exported photos from your iPhone?")
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     deleteControl

@@ -493,7 +493,7 @@ final class DeviceSource: NSObject, ObservableObject {
     /// neutral text)
     private static func deleteReasonText(_ reason: ICDeleteError) -> String {
         switch reason {
-        case .fileMissing: return "the file is no longer on the phone"
+        case .fileMissing: return "the photo is no longer on the phone"
         case .readOnly: return "the phone refused: read-only"
         case .deviceMissing: return "the phone disconnected"
         case .canceled: return "the deletion was canceled"

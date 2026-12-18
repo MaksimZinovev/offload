@@ -16,13 +16,13 @@ struct WizardShell: View {
     @State private var statusOpen = true
 
     /// The five checklist texts, verbatim from the review (Q26: one text per
-    /// item on every screen — item 4 is "Export selected files").
+    /// item on every screen — item 4 is "Export selected photos").
     private let statusTexts = [
         "1. Connect iPhone via USB cable.",
         "2. Select photos to copy",
         "3. Select destination folder",
-        "4. Export selected files",
-        "5. Delete files from iPhone",
+        "4. Export selected photos",
+        "5. Delete photos from iPhone",
     ]
 
     var body: some View {
@@ -223,11 +223,11 @@ struct WizardShell: View {
 
     private var stepTitle: String {
         switch model.step {
-        case .connect: "Connect device"
-        case .photos: "Select files"
+        case .connect: "Connect iPhone"
+        case .photos: "Select photos"
         case .destination: "Select destination"
-        case .progress: "Export files"
-        case .confirm: "Delete files"
+        case .progress: "Export photos"
+        case .confirm: "Delete photos"
         }
     }
 
