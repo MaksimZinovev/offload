@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 08:15
+**Last Updated:** 2026-12-18 08:45
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** UI/UX pass A + C — snapshot baseline, one title per screen and wording, real states, native window and keys
 
@@ -53,15 +53,18 @@
   - `OffloadApp`: added `idealWidth: 760, idealHeight: 560` so a fresh launch with no saved frame opens at 760×560 content (was 1000×700 with `.contentMinSize` alone)
   - `scripts/snap.sh`: adds `states/<appearance>-refreshing-step1.png` (10 states total)
   - Verified: `sh scripts/check.sh` 16/16 + imports; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m4.1` exit 0 (20 PNGs); pi-main viewed light/dark refreshing step1: spinner + Scanning line, disabled "Refreshing…" button, no clipping; Alpha AX-verified refresh transitions in demo and real mode + fresh launch 760×560 content. Not tested: phone re-scan with locked phone/failed session, mouse click on Refresh, VoiceOver names.
+- [x] **M4.2 accepted (pi-main reviewed, 2026-12-18)** — preserve sidebar layout during Refresh/scanning (user-reported jump):
+  - `WizardShell`: `overviewRows` no longer swaps to a single spinner line; normal rows stay visible during scanning/refreshing (demo constants / real “…” placeholders). `foldBlock` gains `busy` (Overview only): header row shows small spinner + “Scanning iPhone…” between title and chevron; fold button a11y label adds “, scanning iPhone” while busy. Header height and rows unchanged → Selected/Status do not move.
+  - Verified: `sh scripts/check.sh` 16/16 + imports; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m4.2` exit 0 (20 PNGs); pi-main viewed light refreshing/scanning step1 + normal step1: rows stay, header indicator fits, Selected/Status at same y; Alpha confirmed Selected+Status crop pixel-identical between normal and refreshing in light and dark. Not tested: real-device `catalogReady == false` path, mouse click, VoiceOver read-aloud.
 
 ### What's In Progress
 
-- Nothing. Epic complete (M1–M5). Branch `ui/ux-pass`; not pushed.
+- Nothing. Epic complete (M1–M5 + M4.1/M4.2); branch `ui/ux-pass` pushed; PR #1 open at https://github.com/MaksimZinovev/offload/pull/1.
   - Blockers: none
 
 ### What's Next
 
-1. User decides: push branch / open PR (not done), or continue with track B (tokens/restyle/Journal pilot — not in scope).
+1. Await user testing feedback on the M4.1/M4.2 build; track B (tokens/restyle/Journal pilot) remains out of scope.
 
 ## Blockers / Risks
 
@@ -81,6 +84,7 @@
 - **Build stamp**: moved from the footer overlay (9 pt, `.offset`) to the left-panel bottom at `.caption.monospaced()` (10 pt, secondary) — still visible on every screen; footer overlay removed (M4).
 - **Window (M4)**: resizable with minimum 760×560 (`.contentMinSize`); default launch stays 760×560; saved frame persists for normal launches, snapshot mode forces size and snap.sh clears the saved-frame defaults.
 - **Menu (M4)**: `CommandMenu("Wizard")` — Back ⌘[, Continue ⌘] (steps 1–4), Export More ⇧⌘] (step 5), Refresh ⌘R (step 1), Export ⌘E (step 4 ready); `WizardModel.primaryEnabled` shared by footer and menu; model owned by `OffloadApp` after `--selftest`.
+- **Refresh feedback (M4.1/M4.2)**: transient `isRefreshing` (~700 ms, real refresh still runs, `catalogReady` untouched); Overview rows stay visible and the scanning spinner + “Scanning iPhone…” live in the Overview fold header so Selected/Status never move.
 
 ## Files Modified This Session
 
@@ -97,7 +101,7 @@
 - `agents/GLOSSARY.md` — UI terms (new, M2)
 - `Sources/Offload/DeviceSource.swift` — `.fileMissing` reason says "photo" (M2); `catalogReady`/`catalogFailed`, dropped `itemCount` (M3)
 - `Sources/Offload/Screens/*.swift` — copy pass (M2); scanning line in ConnectView, idle bar removed in ConfirmView (M3)
-- `Sources/Offload/WizardModel.swift`, `WizardShell.swift`, `Snapshot.swift` — scanning mirror/scenarios, Overview scanning line, footer reasons (M3)
+- `Sources/Offload/WizardModel.swift`, `WizardShell.swift`, `Snapshot.swift` — scanning mirror/scenarios, Overview scanning line, footer reasons (M3); `isRefreshing` (M4.1); Overview header indicator + stable rows (M4.2)
 - `scripts/snap.sh` — state captures under `<out>/states/` (M3)
 - `Sources/Offload/SelfTest.swift`, `Tests/OffloadKitTests/OffloadKitTests.swift` — fixture texts aligned to "photo" (M2)
 - `.pi/skills/bama/*` — local-only BAMA skills (gitignored, not committed)
@@ -107,7 +111,7 @@
 - [x] Tests pass: `sh scripts/check.sh` (16/16 + imports) — pi-main, 2026-12-18
 - [x] Build clean: `swift build` — M5 final
 - [x] Self-test: bundle `--selftest` (12/12) — M5 final
-- [x] Snapshots: baseline (`/tmp/offload-shots/baseline`, 10) + final (`/tmp/offload-shots/final`, 10 standard + 8 states) — M5 final; reviewed light/dark incl. scanning, empty selection, large window
+- [x] Snapshots: baseline (`/tmp/offload-shots/baseline`, 10) + final (`/tmp/offload-shots/final`, 10 standard + 8 states) — M5 final; reviewed light/dark incl. scanning, empty selection, large window; M4.1 (`m4.1`, 20) + M4.2 (`m4.2`, 20) refresh/scanning states reviewed
 - [x] Mock/OffloadKit unchanged vs `b0443a7`; normal launch alive; no commit pending after M5 docs commit
 
 ## Notes for Next Session

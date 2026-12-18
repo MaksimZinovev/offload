@@ -47,7 +47,9 @@ struct WizardShell: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 14) {
             deviceBlock
-            foldBlock("Overview", open: $overviewOpen, rows: { overviewRows })
+            foldBlock("Overview",
+                      busy: model.isScanning || model.isRefreshing,
+                      open: $overviewOpen, rows: { overviewRows })
             foldBlock("Selected", open: $selectedOpen, rows: { selectedRows })
             foldBlock("Status", open: $statusOpen, rows: { statusRows })
             Spacer()
@@ -96,6 +98,7 @@ struct WizardShell: View {
 
     private func foldBlock(
         _ title: String,
+        busy: Bool = false,
         open: Binding<Bool>,
         @ViewBuilder rows: () -> some View
     ) -> some View {
@@ -103,10 +106,19 @@ struct WizardShell: View {
             Button {
                 open.wrappedValue.toggle()
             } label: {
-                HStack {
+                HStack(spacing: 6) {
                     Text(title)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.secondary)
+                    if busy {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityHidden(true)
+                        Text("Scanning iPhone…")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 8)
                     Image(systemName: open.wrappedValue ? "chevron.down" : "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -115,7 +127,7 @@ struct WizardShell: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(open.wrappedValue ? "Hide" : "Show") \(title)")
+            .accessibilityLabel("\(open.wrappedValue ? "Hide" : "Show") \(title)\(busy ? ", scanning iPhone" : "")")
             if open.wrappedValue {
                 rows()
                     .padding(.leading, 14)
@@ -134,22 +146,16 @@ struct WizardShell: View {
         .font(.callout)
     }
 
-    /// Block 2 (the whole device): the scanning line while the real catalog
-    /// loads; then the demo's fiction constants or, in real mode, only what
-    /// the browser derives — the item counts once the catalog is complete
-    /// and the ETA from the app's own rate formula. Sizes, date ranges and
-    /// anything else the app cannot know show "…" (never invented).
+    /// Block 2 (the whole device): the demo's fiction constants, or in real
+    /// mode only what the browser derives — the item counts once the
+    /// catalog is complete and the ETA from the app's own rate formula.
+    /// Sizes, date ranges and anything else the app cannot know show "…"
+    /// (never invented). The rows stay put while scanning/refreshing (the
+    /// indicator lives in the Overview header) so the blocks below do not
+    /// jump.
     private var overviewRows: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if model.isScanning || model.isRefreshing {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Scanning iPhone…")
-                        .foregroundStyle(.secondary)
-                }
-                .font(.callout)
-            } else if model.usesRealDevice {
+            if model.usesRealDevice {
                 let countsKnown = model.deviceCatalogReady
                 row("photos", countsKnown ? model.devicePhotoCount.formatted() : "…")
                 row("videos", countsKnown ? model.deviceVideoCount.formatted() : "…")
