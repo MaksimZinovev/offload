@@ -54,7 +54,9 @@ struct KitDeviceCard: View {
                 Text(name)
                     .kitType(KitType.sidebarRow)
                     .foregroundStyle(state == .none ? Ink.secondary : Ink.text)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(name)
                 Spacer(minLength: 0)
             }
         }

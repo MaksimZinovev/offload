@@ -15,8 +15,8 @@ enum Palette {
     // Light values
     static let titleLight = Color(hex: 0x282828)
     static let textLight = Color(hex: 0x2C2C2C)
-    static let secondaryLight = Color(hex: 0x888888)
-    static let sidebarLabelLight = Color(hex: 0x787474)
+    static let secondaryLight = Color(hex: 0x6C6C6C)
+    static let sidebarLabelLight = Color(hex: 0x6C6868)
     static let accentLight = Color(hex: 0x6054F4)
     static let selectionLight = Color(hex: 0xF1EDED)
     static let cardLight = Color(hex: 0xFCFCFC)

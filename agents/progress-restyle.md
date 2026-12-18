@@ -31,6 +31,13 @@
   - pi-main independent final verification after commit: `sh scripts/check.sh` OK (16/16 + imports + token checks); `sh scripts/make-app.sh` + bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/restyle-final` → 10 + 10 PNGs; viewed final light step1/2/5 and dark step1/2; confirmed build stamp `6269bb6`, no clipping, all sidebar blocks + busy line fit, calm light/dark palette, accent pips/buttons.
   - `git diff --name-only main...HEAD` confirms `Screens/*`, `MockEngine.swift`, `OffloadKit`, `Tests`, `scripts/snap.sh`, `OffloadApp.swift`, `WizardModel.swift`, `Snapshot.swift`, `DeviceSource.swift` unchanged.
   - Known cosmetic follow-up (out of pilot scope): Step 2 Toggle checkboxes use system blue accent vs shell violet; Step 5/body buttons keep old gray style. Resolve in a later screen-restyle epic.
+- [x] **PR #2 review fixes (2026-12-18, pi-main + Alpha)** — all 5 findings:
+  - P2 fail-open token check: `scripts/check.sh` now checks required targets exist, handles grep exit 0/1/>1 with visible errors, quotes/reads newline file lists so paths with spaces work, includes `OffloadApp.swift`, uses valid ERE `Color\(red`, cleans temp files with `rm -f`; targeted temp-file and sandboxed missing-target/error tests pass.
+  - P2 contrast: light `secondaryLight #6C6C6C` (4.68:1 content, 5.04:1 sidebar, 4.51:1 window), `sidebarLabelLight #6C6868` (5.28:1 sidebar, 4.90:1 content); dark unchanged; KIT updated with ratios.
+  - P3 KIT drift: fold header documents `KitFoldPressStyle` 0.85 pressed and hover-only fill; device card min-56 removed; `design/tools/measure.swift` vendored from BAMA MIT with `design/tools/LICENSE-bama` (actual copyright Dave Ebbelaar corrected by pi-main) and evidence commands run from repo root.
+  - P3 dead tokens: `OffloadApp.swift` uses `Metric.windowMinWidth`/`windowMinHeight` for `.frame` and `.defaultSize`; fresh launch 760×560 content verified; large 1000×700 snapshot verified.
+  - P3 long device names: `KitDeviceCard` wraps up to 2 lines (`.fixedSize` vertical) with `.help(name)` tooltip; KIT updated.
+  - Verified: check.sh 16/16 + imports + token checks; fail-open test with temp `space name.swift` `// 0xFFFFFF` failed as expected; measure evidence command ran from clean repo; Alpha selftest 12/12; snapshots `restyle-pr2-fixes` 10+10; pi-main viewed light step1 and check output.
 
 ### What's In Progress
 
@@ -67,6 +74,8 @@
 - `Sources/Offload/DesignKit/Components/{KitButtons,KitSidebarParts,KitContentParts}.swift` — shell parts (M2)
 - `Sources/Offload/WizardShell.swift` — shell restyle using DesignKit (M2); pilot-scoped comment (M3)
 - `scripts/check.sh` — token boundary checks (M2); success line mentions token checks (M3)
+- `Sources/Offload/OffloadApp.swift` — window frame/default size use `Metric.windowMinWidth/windowMinHeight` (PR #2 fixes)
+- `design/tools/measure.swift`, `design/tools/LICENSE-bama` — vendored BAMA measurement tool with MIT notice (PR #2 fixes)
 - `.pi/skills/bama/design-from-app/*`, `.pi/skills/bama/design-kit/*` — local-only skills (gitignored)
 
 ## Evidence of Completion
@@ -74,6 +83,7 @@
 - [x] M1: reference PNGs + measured KIT.md (`0c047e3`); light/dark restored, measurements re-checked.
 - [x] M2: DesignKit tokens + shell restyle (`1f23295`); check 16/16 + token checks; selftest 12/12; snapshots 10+10.
 - [x] M3: polish (`6269bb6`); final check 16/16, selftest 12/12, snapshots `/tmp/offload-shots/restyle-final` 10+10, screens/MockEngine untouched; AX menu smoke passed.
+- [x] PR #2 fixes: check.sh fail-open tests, measure evidence command, contrast ratios documented, snapshots `/tmp/offload-shots/restyle-pr2-fixes` 10+10.
 
 ## Notes for Next Session
 
