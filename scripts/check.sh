@@ -51,4 +51,4 @@ for pattern in '0x[0-9A-Fa-f]{6}' 'Color(red' '\.font\(' 'systemName:' \
 done
 
 [ "$fail" -eq 0 ] || exit 1
-echo "check: build, tests, and import boundaries OK"
+echo "check: build, tests, import boundaries, and token checks OK"

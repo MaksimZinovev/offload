@@ -5,8 +5,8 @@ import SwiftUI
 /// in the content column, a full-height left panel with the four blocks
 /// (Connected devices, Overview, Selected, Status) and the Back/Continue
 /// footer. Restyled with the Offload design kit (design/KIT.md): inset
-/// sidebar panel, quiet cards and rows, 26 pt step title; the screens keep
-/// their current layouts until M3–M6 replace them.
+/// sidebar panel, quiet cards and rows, 26 pt step title; the step screens
+/// keep their current layouts in this pilot.
 struct WizardShell: View {
     @ObservedObject var model: WizardModel
 
