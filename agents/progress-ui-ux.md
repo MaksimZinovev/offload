@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 07:00
+**Last Updated:** 2026-12-18 08:15
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** UI/UX pass A + C — snapshot baseline, one title per screen and wording, real states, native window and keys
 
@@ -47,6 +47,12 @@
   - `sh scripts/snap.sh /tmp/offload-shots/final` → 10 standard + 8 state PNGs; viewed final light step1 + step5: stamp `Offload 0.2.0 · 3bd8bc0` at panel bottom, footer clean, step 5 has no idle bar
   - `git diff --check` clean; `MockEngine.swift` and `OffloadKit` unchanged vs `b0443a7`; no Photos import; `ImageCaptureCore` only in `DeviceSource.swift`; normal launch alive after 2 s
   - README updated: dev commands for `check.sh` + `snap.sh`, troubleshooting scanning line; AGENTS map updated
+- [x] **M4.1 accepted (pi-main reviewed, 2026-12-18)** — Refresh feedback fix (user-reported after testing):
+  - `WizardModel`: `isRefreshing` + cancellable 700 ms task; `refreshDevices()` guards re-entry, sets the flag, still calls real `DeviceSource.refresh()` only in real mode; `resetForNewRun()` cancels/clears; snapshot scenario `refreshing`
+  - `ConnectView`: button becomes "Refreshing…" + disabled; state line uses `isScanning || isRefreshing`; `WizardShell` Overview shows spinner + "Scanning iPhone…" while refreshing; `WizardCommands` Refresh disabled while refreshing
+  - `OffloadApp`: added `idealWidth: 760, idealHeight: 560` so a fresh launch with no saved frame opens at 760×560 content (was 1000×700 with `.contentMinSize` alone)
+  - `scripts/snap.sh`: adds `states/<appearance>-refreshing-step1.png` (10 states total)
+  - Verified: `sh scripts/check.sh` 16/16 + imports; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m4.1` exit 0 (20 PNGs); pi-main viewed light/dark refreshing step1: spinner + Scanning line, disabled "Refreshing…" button, no clipping; Alpha AX-verified refresh transitions in demo and real mode + fresh launch 760×560 content. Not tested: phone re-scan with locked phone/failed session, mouse click on Refresh, VoiceOver names.
 
 ### What's In Progress
 
@@ -81,10 +87,10 @@
 - `agents/progress-ui-ux.md` — this progress file (new)
 - `README.md` — dev commands rows for `check.sh`/`snap.sh`; scanning troubleshooting line (M5)
 - `Sources/Offload/Snapshot.swift` — snapshot mode (new)
-- `Sources/Offload/OffloadApp.swift` — `Snapshot.start()` after activation (M1); model owned by App, resizable window, `WizardCommands` menu (M4)
-- `Sources/Offload/WizardModel.swift` — snapshot-mode state (M1/M3), scanning mirror (M3), `primaryEnabled` (M4)
+- `Sources/Offload/OffloadApp.swift` — `Snapshot.start()` after activation (M1); model owned by App, resizable window, `WizardCommands` menu (M4); ideal size 760×560 + Refresh menu gate (M4.1)
+- `Sources/Offload/WizardModel.swift` — snapshot-mode state (M1/M3), scanning mirror (M3), `primaryEnabled` (M4), `isRefreshing` (M4.1)
 - `Sources/Offload/WizardShell.swift` — `.onAppear` fold default (M1); titles/checklist (M2); scanning line + footer reasons (M3); `@ObservedObject`, build stamp in panel, footer gate (M4)
-- `scripts/snap.sh` — light/dark snapshot script (new, M1); state captures + large window + saved-frame cleanup (M3/M4)
+- `scripts/snap.sh` — light/dark snapshot script (new, M1); state captures + large window + saved-frame cleanup (M3/M4); refreshing state (M4.1)
 - `scripts/check.sh` — build + tests + import boundary check (new, AGENTS.md)
 - `AGENTS.md` — dotplan shape (Map, Rules, Checks)
 - `CLAUDE.md` — `@AGENTS.md` (new)

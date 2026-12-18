@@ -4,8 +4,8 @@ import Foundation
 /// Env-gated snapshot mode for the visual baseline (`scripts/snap.sh`):
 /// `OFFLOAD_SNAPSHOT_STEP=1...5`, `OFFLOAD_SNAPSHOT_APPEARANCE=light|dark`,
 /// `OFFLOAD_SNAPSHOT_DIR=<dir>`, and the optional
-/// `OFFLOAD_SNAPSHOT_SCENARIO=scanning|empty` (states the demo cannot reach
-/// on its own) and `OFFLOAD_SNAPSHOT_SIZE=WxH` (content size override, for
+/// `OFFLOAD_SNAPSHOT_SCENARIO=scanning|empty|refreshing` (states the demo
+/// cannot reach on its own) and `OFFLOAD_SNAPSHOT_SIZE=WxH` (content size override, for
 /// the resized-window captures). No effect unless the three required vars
 /// are set, so a normal launch is unchanged. The app uses the demo state
 /// (see WizardModel.init), sets the appearance, and writes `<dir>/ready`

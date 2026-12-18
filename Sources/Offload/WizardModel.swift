@@ -42,6 +42,10 @@ final class WizardModel: ObservableObject {
     /// session open that is not the lock error stops the claim; snapshot
     /// mode can force it for captures (see applySnapshotScenario).
     @Published private(set) var isScanning = false
+    /// Step 1 "Refresh" busy flag: true for a short minimum beat after a
+    /// click so the refresh always shows feedback, then cleared by a timer.
+    @Published private(set) var isRefreshing = false
+    private var refreshTask: Task<Void, Never>?
     /// Default destination counts as chosen (grilling Q19) — never nil in practice.
     @Published var destination: URL? = WizardModel.defaultDestination
     // Screen 5: independent checkboxes. "The last 10 photos" is the
@@ -144,6 +148,8 @@ final class WizardModel: ObservableObject {
             clearSelection()
         case "empty":
             clearSelection()
+        case "refreshing":
+            isRefreshing = true
         default:
             break
         }
@@ -201,10 +207,18 @@ final class WizardModel: ObservableObject {
     /// Step 1 "Refresh" (Q23/M4.5): the source decides — a present camera
     /// re-opens its session in place (no lossy browser restart); otherwise
     /// the browser restarts its scan. Demo is a no-op (the fiction phone
-    /// stays connected).
+    /// stays connected). The busy flag holds for a minimum visible beat so
+    /// both modes show feedback; a click while refreshing is ignored.
     func refreshDevices() {
-        guard usesRealDevice else { return }
-        ensureDeviceSource().refresh()
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        if usesRealDevice { ensureDeviceSource().refresh() }
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            self?.isRefreshing = false
+        }
     }
 
     static var devicePhotos: Int { yearCounts.values.reduce(0, +) } // 62,539 — stays consistent with yearCounts
@@ -589,6 +603,8 @@ final class WizardModel: ObservableObject {
     /// back to Step 1 (nothing kept).
     func resetForNewRun() {
         exportTask?.cancel()
+        refreshTask?.cancel()
+        isRefreshing = false
         run = .idle
         lastRunError = nil
         cancelResult = nil

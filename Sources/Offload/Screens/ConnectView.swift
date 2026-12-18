@@ -11,7 +11,8 @@ struct ConnectView: View {
         HStack(alignment: .top, spacing: 24) {
             Text(stateText)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Refresh") { model.refreshDevices() }
+            Button(model.isRefreshing ? "Refreshing…" : "Refresh") { model.refreshDevices() }
+                .disabled(model.isRefreshing)
         }
     }
 
@@ -20,7 +21,7 @@ struct ConnectView: View {
     private var stateText: String {
         switch (model.deviceConnected, model.deviceLocked) {
         case (true, false):
-            model.isScanning
+            model.isScanning || model.isRefreshing
                 ? "iPhone connected. Scanning the photos on the iPhone…"
                 : "iPhone connected. Keep it unlocked during the copy."
         case (true, true): "Unlock your iPhone. If the phone asks, tap Trust."

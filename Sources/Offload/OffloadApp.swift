@@ -28,7 +28,10 @@ struct OffloadApp: App {
     var body: some Scene {
         WindowGroup {
             WizardShell(model: model)
-                .frame(minWidth: 760, minHeight: 560)
+                // idealWidth/idealHeight keep the first launch at 760x560:
+                // .windowResizability(.contentMinSize) opens at the content's
+                // ideal size, which the layout alone makes larger.
+                .frame(minWidth: 760, idealWidth: 760, minHeight: 560, idealHeight: 560)
         }
         .defaultSize(width: 760, height: 560)
         .windowResizability(.contentMinSize)
@@ -58,7 +61,7 @@ struct WizardCommands: Commands {
             Divider()
             Button("Refresh") { model.refreshDevices() }
                 .keyboardShortcut("r", modifiers: .command)
-                .disabled(model.step != .connect)
+                .disabled(model.step != .connect || model.isRefreshing)
             Button("Export") { model.startExport() }
                 .keyboardShortcut("e", modifiers: .command)
                 .disabled(model.step != .progress || !model.readyToExport)

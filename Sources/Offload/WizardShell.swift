@@ -141,7 +141,7 @@ struct WizardShell: View {
     /// anything else the app cannot know show "…" (never invented).
     private var overviewRows: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if model.isScanning {
+            if model.isScanning || model.isRefreshing {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Capture all 5 wizard steps in light and dark mode, window-only, plus the
-# forced states (scanning, empty selection, a 1000x700 resized window) in
+# forced states (scanning, refreshing, empty selection, a 1000x700 resized window) in
 # <out>/states.
 # Usage: sh scripts/snap.sh [out-dir]   (default /tmp/offload-shots)
 # Launches .build/Offload.app in snapshot mode (OFFLOAD_SNAPSHOT_STEP /
@@ -77,6 +77,7 @@ done
 mkdir -p "$OUT/states"
 for appearance in light dark; do
   snap_one "$appearance" 1 scanning "" "$OUT/states/$appearance-scanning-step1.png"
+  snap_one "$appearance" 1 refreshing "" "$OUT/states/$appearance-refreshing-step1.png"
   snap_one "$appearance" 2 scanning "" "$OUT/states/$appearance-scanning-step2.png"
   snap_one "$appearance" 2 empty "" "$OUT/states/$appearance-empty-selection-step2.png"
   snap_one "$appearance" 2 "" 1000x700 "$OUT/states/$appearance-large-step2.png"
@@ -90,4 +91,4 @@ defaults read com.maksimzinovev.Offload 2>/dev/null \
       defaults delete com.maksimzinovev.Offload "$key" 2>/dev/null || true
     done
 
-echo "snap: 10 snapshots in $OUT, 8 states in $OUT/states"
+echo "snap: 10 snapshots in $OUT, 10 states in $OUT/states"
