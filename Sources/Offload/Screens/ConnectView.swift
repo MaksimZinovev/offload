@@ -19,7 +19,10 @@ struct ConnectView: View {
     /// no-phone text — the review decision wins).
     private var stateText: String {
         switch (model.deviceConnected, model.deviceLocked) {
-        case (true, false): "iPhone connected. Keep it unlocked during the copy."
+        case (true, false):
+            model.isScanning
+                ? "iPhone connected. Scanning the photos on the iPhone…"
+                : "iPhone connected. Keep it unlocked during the copy."
         case (true, true): "Unlock your iPhone. If the phone asks, tap Trust."
         default: "Make sure your iPhone and Mac are connected with a USB cable."
         }

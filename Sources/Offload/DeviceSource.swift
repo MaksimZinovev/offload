@@ -13,12 +13,17 @@ struct DeviceSnapshot {
     /// yellow-dot state); false in the demo's empty snapshot.
     var locked = false
     var deviceName: String?
-    /// Media files on the camera (`camera.mediaFiles`: image, movie, audio;
-    /// folders excluded). 0 while the session opens / enumerates — nothing is
+    /// Photo/video split of `camera.mediaFiles` (folders excluded; audio is
+    /// neither): 0 while the session opens / enumerates — nothing is
     /// fabricated meanwhile; the completed-catalog signal is the final word.
-    var itemCount = 0
     var photoCount = 0
     var videoCount = 0
+    /// The complete content catalog arrived (`deviceDidBecomeReady`): the
+    /// counts are final from here on; before it they are still enumerating.
+    var catalogReady = false
+    /// The session opened with an error other than the lock one — the
+    /// catalog never arrives, so the scanning label must not promise it.
+    var catalogFailed = false
 }
 
 /// Real iPhone discovery (OFFLOAD_DEVICE=real): ICDeviceBrowser over USB
@@ -45,6 +50,12 @@ final class DeviceSource: NSObject, ObservableObject {
     /// Set by the last session-open error (ICC -9943); cleared by a clean
     /// open, a removal, or stop(). Read only in publishSnapshot.
     private var sessionLocked = false
+    /// Complete catalog delivered (deviceDidBecomeReady); cleared when the
+    /// camera comes and goes or the source stops.
+    private var catalogReady = false
+    /// The session opened with an error other than the lock one: the
+    /// catalog will not arrive; cleared by a clean open, removal, or stop.
+    private var sessionOpenFailed = false
     /// Completion outlet of the live download run (nil between runs); the
     /// download loop consumes it, and teardown/removal finish() it.
     private var downloadStream: AsyncStream<DownloadResult>.Continuation?
@@ -91,6 +102,8 @@ final class DeviceSource: NSObject, ObservableObject {
         downloadStream?.finish() // aborts a run in progress
         downloadStream = nil
         sessionLocked = false
+        catalogReady = false
+        sessionOpenFailed = false
         snapshot = DeviceSnapshot()
     }
 
@@ -112,6 +125,8 @@ final class DeviceSource: NSObject, ObservableObject {
         guard camera == nil, let camera = device as? ICCameraDevice else { return }
         self.camera = camera
         camera.delegate = self
+        catalogReady = false
+        sessionOpenFailed = false
         camera.requestOpenSession()
         publishSnapshot()
     }
@@ -120,6 +135,8 @@ final class DeviceSource: NSObject, ObservableObject {
         guard camera != nil, device === camera else { return }
         camera = nil
         sessionLocked = false
+        catalogReady = false
+        sessionOpenFailed = false
         lockRetryTimer?.invalidate()
         lockRetryTimer = nil
         downloadStream?.finish() // a run in progress aborts with its stream
@@ -190,12 +207,13 @@ final class DeviceSource: NSObject, ObservableObject {
         // device flag joins the error-derived one. Property per Apple docs:
         // access restriction (the passcode gate), not isLocked.
         snap.locked = sessionLocked || polledDeviceLocked
+        snap.catalogReady = catalogReady
+        snap.catalogFailed = sessionOpenFailed
         if let camera {
             snap.deviceName = camera.name ?? camera.productKind ?? "iPhone"
             // One walk per publish; publishes are batch-boundary events, so
             // this stays at batch cost even for the full 2,425-item catalog.
             let mediaFiles = camera.mediaFiles ?? []
-            snap.itemCount = mediaFiles.count
             for item in mediaFiles {
                 switch Self.mediaKind(item) {
                 case .photo: snap.photoCount += 1
@@ -525,6 +543,7 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
         // unlocked state) — surfaced for Step 1's Locked state.
         Self.onMain {
             self.sessionLocked = Self.isPhoneLockedError(error)
+            self.sessionOpenFailed = error != nil && !self.sessionLocked
             if self.sessionLocked {
                 self.scheduleLockRetry()
             } else {
@@ -574,7 +593,10 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
     }
 
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {
-        Self.onMain { self.publishSnapshot() } // final read after all batches
+        Self.onMain {
+            self.catalogReady = true
+            self.publishSnapshot() // final read after all batches
+        }
     }
 
     // Required by the protocol; the discovery slice has nothing for them.

@@ -129,15 +129,23 @@ struct WizardShell: View {
         .font(.callout)
     }
 
-    /// Block 2 (the whole device): the demo's fiction constants; in real
-    /// mode only what the browser derives — the item counts once the catalog
-    /// is enumerated and the ETA from the app's own rate formula. Sizes,
-    /// date ranges and anything else the app cannot know show "…"
-    /// (never invented).
+    /// Block 2 (the whole device): the scanning line while the real catalog
+    /// loads; then the demo's fiction constants or, in real mode, only what
+    /// the browser derives — the item counts once the catalog is complete
+    /// and the ETA from the app's own rate formula. Sizes, date ranges and
+    /// anything else the app cannot know show "…" (never invented).
     private var overviewRows: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if model.usesRealDevice {
-                let countsKnown = model.deviceItemCount > 0
+            if model.isScanning {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Scanning iPhone…")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.callout)
+            } else if model.usesRealDevice {
+                let countsKnown = model.deviceCatalogReady
                 row("photos", countsKnown ? model.devicePhotoCount.formatted() : "…")
                 row("videos", countsKnown ? model.deviceVideoCount.formatted() : "…")
                 row("total size", "…")
@@ -268,15 +276,23 @@ struct WizardShell: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 8) {
             if model.canGoBack {
                 Button("Back") { model.back() }
             }
             if model.step == .photos {
-                Spacer()
+                Spacer(minLength: 0)
                 Button("Clear selection") { model.clearSelection() }
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if let reason = nextDisabledReason {
+                Text(reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if model.step == .confirm {
                 // Step 5 only (M6): "Quit" closes the app; "Export more" is
                 // the primary on its right.
@@ -348,6 +364,22 @@ struct WizardShell: View {
         case .photos: model.scopeTotal > 0
         case .progress: model.copyDone
         default: true
+        }
+    }
+
+    /// Why the primary button is off, shown next to it. Step 1's body text
+    /// already gives the reason; Step 4's running state hides the button.
+    private var nextDisabledReason: String? {
+        guard showsPrimary, !nextEnabled else { return nil }
+        switch model.step {
+        case .photos:
+            return model.isScanning
+                ? "Waiting for the iPhone to finish scanning."
+                : "Select at least one photo to continue."
+        case .progress:
+            return "Copy the photos to continue."
+        default:
+            return nil
         }
     }
 }

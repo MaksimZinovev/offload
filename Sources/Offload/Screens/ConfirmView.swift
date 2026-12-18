@@ -68,7 +68,6 @@ struct ConfirmView: View {
                 Text(error)
             }
             Text("Deleted 0 of \(model.copiedFiles.count.formatted())")
-            ProgressView(value: 0)
         case .running(let done, let total):
             Text("Deleted \(done.formatted()) of \(total.formatted())")
             ProgressView(value: total > 0 ? Double(done) / Double(total) : 0)

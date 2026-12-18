@@ -32,9 +32,16 @@ final class WizardModel: ObservableObject {
     /// Real-mode mirrors of DeviceSource's snapshot; mock mode never touches
     /// these (the name stays the fiction default, counts stay 0).
     @Published private(set) var deviceName = WizardModel.fictionDeviceName
-    @Published private(set) var deviceItemCount = 0
     @Published private(set) var devicePhotoCount = 0
     @Published private(set) var deviceVideoCount = 0
+    /// Mirrors DeviceSnapshot.catalogReady — the complete catalog arrived,
+    /// so the counts are final (an empty phone reads 0, not "…").
+    @Published private(set) var deviceCatalogReady = false
+    /// Real mode, phone connected and unlocked, catalog still loading: the
+    /// left panel shows the scanning line instead of counts. A failed
+    /// session open that is not the lock error stops the claim; snapshot
+    /// mode can force it for captures (see applySnapshotScenario).
+    @Published private(set) var isScanning = false
     /// Default destination counts as chosen (grilling Q19) — never nil in practice.
     @Published var destination: URL? = WizardModel.defaultDestination
     // Screen 5: independent checkboxes. "The last 10 photos" is the
@@ -122,7 +129,23 @@ final class WizardModel: ObservableObject {
             deviceConnected = true
         }
         if let snap = Snapshot.current, let target = Step(rawValue: snap.step) {
+            applySnapshotScenario(snap.scenario)
             applySnapshotStep(target)
+        }
+    }
+
+    /// Snapshot mode only: states the demo cannot reach on its own — the
+    /// real-mode scanning label (a scanning phone has no selection yet) and
+    /// an empty selection (Continue's disabled reason).
+    private func applySnapshotScenario(_ scenario: String?) {
+        switch scenario {
+        case "scanning":
+            isScanning = true
+            clearSelection()
+        case "empty":
+            clearSelection()
+        default:
+            break
         }
     }
 
@@ -158,9 +181,10 @@ final class WizardModel: ObservableObject {
         deviceConnected = snap.connected
         deviceLocked = snap.locked
         if let name = snap.deviceName, !name.isEmpty { deviceName = name }
-        deviceItemCount = snap.itemCount
         devicePhotoCount = snap.photoCount
         deviceVideoCount = snap.videoCount
+        deviceCatalogReady = snap.catalogReady
+        isScanning = snap.connected && !snap.locked && !snap.catalogReady && !snap.catalogFailed
     }
 
     /// The real browser, created on first need (a demo launch has none) and

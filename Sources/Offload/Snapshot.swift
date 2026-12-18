@@ -3,7 +3,9 @@ import Foundation
 
 /// Env-gated snapshot mode for the visual baseline (`scripts/snap.sh`):
 /// `OFFLOAD_SNAPSHOT_STEP=1...5`, `OFFLOAD_SNAPSHOT_APPEARANCE=light|dark`,
-/// `OFFLOAD_SNAPSHOT_DIR=<dir>`. No effect unless all three are set, so a
+/// `OFFLOAD_SNAPSHOT_DIR=<dir>`, and the optional
+/// `OFFLOAD_SNAPSHOT_SCENARIO=scanning|empty` (states the demo cannot reach
+/// on its own). No effect unless the three required vars are set, so a
 /// normal launch is unchanged. The app uses the demo state (see
 /// WizardModel.init), sets the appearance, and writes `<dir>/ready` with
 /// the window number once the wizard window is on screen — the window id
@@ -12,6 +14,7 @@ struct Snapshot {
     let step: Int
     let dark: Bool
     let dir: URL
+    let scenario: String?
 
     static let current: Snapshot? = {
         let env = ProcessInfo.processInfo.environment
@@ -21,10 +24,12 @@ struct Snapshot {
               appearance == "light" || appearance == "dark",
               let dirText = env["OFFLOAD_SNAPSHOT_DIR"], !dirText.isEmpty
         else { return nil }
+        let scenario = env["OFFLOAD_SNAPSHOT_SCENARIO"].flatMap { $0.isEmpty ? nil : $0 }
         return Snapshot(
             step: step,
             dark: appearance == "dark",
-            dir: URL(fileURLWithPath: dirText, isDirectory: true)
+            dir: URL(fileURLWithPath: dirText, isDirectory: true),
+            scenario: scenario
         )
     }()
 
