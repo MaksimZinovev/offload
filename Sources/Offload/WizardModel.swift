@@ -365,6 +365,20 @@ final class WizardModel: ObservableObject {
 
     // MARK: - Navigation
 
+    /// The footer primary button's gate — one source for the footer button
+    /// and the Wizard menu's Continue item. Steps 1–4 continue (Step 1:
+    /// connected and unlocked; Step 2: non-empty selection; Step 4: copy
+    /// finished); Step 5's primary is "Export more", whose only gate is
+    /// `deleteInProgress`.
+    var primaryEnabled: Bool {
+        switch step {
+        case .connect: deviceConnected && !deviceLocked
+        case .photos: scopeTotal > 0
+        case .progress: copyDone
+        case .destination, .confirm: true
+        }
+    }
+
     /// Back is live on Steps 2–5 — off on Step 1 (no earlier screen) and off
     /// on Step 4 while the copy runs (brief; Q20–Q27).
     var canGoBack: Bool {

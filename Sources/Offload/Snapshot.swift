@@ -5,16 +5,18 @@ import Foundation
 /// `OFFLOAD_SNAPSHOT_STEP=1...5`, `OFFLOAD_SNAPSHOT_APPEARANCE=light|dark`,
 /// `OFFLOAD_SNAPSHOT_DIR=<dir>`, and the optional
 /// `OFFLOAD_SNAPSHOT_SCENARIO=scanning|empty` (states the demo cannot reach
-/// on its own). No effect unless the three required vars are set, so a
-/// normal launch is unchanged. The app uses the demo state (see
-/// WizardModel.init), sets the appearance, and writes `<dir>/ready` with
-/// the window number once the wizard window is on screen — the window id
-/// for `screencapture -l`.
+/// on its own) and `OFFLOAD_SNAPSHOT_SIZE=WxH` (content size override, for
+/// the resized-window captures). No effect unless the three required vars
+/// are set, so a normal launch is unchanged. The app uses the demo state
+/// (see WizardModel.init), sets the appearance, and writes `<dir>/ready`
+/// with the window number once the wizard window is on screen — the window
+/// id for `screencapture -l`.
 struct Snapshot {
     let step: Int
     let dark: Bool
     let dir: URL
     let scenario: String?
+    let size: CGSize?
 
     static let current: Snapshot? = {
         let env = ProcessInfo.processInfo.environment
@@ -25,13 +27,23 @@ struct Snapshot {
               let dirText = env["OFFLOAD_SNAPSHOT_DIR"], !dirText.isEmpty
         else { return nil }
         let scenario = env["OFFLOAD_SNAPSHOT_SCENARIO"].flatMap { $0.isEmpty ? nil : $0 }
+        let size = env["OFFLOAD_SNAPSHOT_SIZE"].flatMap(parseSize)
         return Snapshot(
             step: step,
             dark: appearance == "dark",
             dir: URL(fileURLWithPath: dirText, isDirectory: true),
-            scenario: scenario
+            scenario: scenario,
+            size: size
         )
     }()
+
+    /// "WxH" → content size; anything else or below the window minimum is ignored.
+    private static func parseSize(_ text: String) -> CGSize? {
+        let parts = text.lowercased().split(separator: "x")
+        guard parts.count == 2, let w = Int(parts[0]), let h = Int(parts[1]),
+              w >= 760, h >= 560 else { return nil }
+        return CGSize(width: w, height: h)
+    }
 
     /// Apply the appearance and report the window number in `<dir>/ready`.
     static func start() {
@@ -44,6 +56,11 @@ struct Snapshot {
                 }) {
                     // Key window: active traffic lights and non-dimmed controls.
                     NSApp.activate(ignoringOtherApps: true)
+                    // Fixed capture size (760x560 unless overridden): a stale
+                    // saved frame must not change the baseline. SwiftUI still
+                    // writes the frame to this app's defaults, so snap.sh
+                    // clears the saved-frame keys when it finishes.
+                    window.setContentSize(snap.size ?? CGSize(width: 760, height: 560))
                     window.makeKeyAndOrderFront(nil)
                     if window.isKeyWindow {
                         try? await Task.sleep(for: .milliseconds(400)) // first render

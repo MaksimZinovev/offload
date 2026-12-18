@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 05:00
+**Last Updated:** 2026-12-18 06:00
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** UI/UX pass A + C — snapshot baseline, one title per screen and wording, real states, native window and keys
 
@@ -36,18 +36,21 @@
   - `WizardShell`: Overview shows a small spinner + "Scanning iPhone…" while scanning; footer shows disabled-Continue reasons (step 2 waiting/select, step 4 "Copy the photos to continue."); `ConnectView` adds the scanning state line; `ConfirmView` idle drops `ProgressView(value: 0)` (keeps "Deleted 0 of N")
   - `scripts/snap.sh`: 10 standard PNGs unchanged + `<out>/states/` 6 forced-state captures (scanning step1/2, empty selection step2; light + dark)
   - Verified: `sh scripts/check.sh` 16/16 + imports; `sh scripts/snap.sh /tmp/offload-shots/m3` exit 0 (10 + 6 PNGs); pi-main viewed light scanning step1/2, empty step2, step4, step5: all states render correctly, no clipping, no idle bar on step 5. Not tested: real-phone scanning/failed-session states (code-reviewed only; no phone attached).
+- [x] **M4 accepted (pi-main reviewed, 2026-12-18)** — idea 6 native window and keys:
+  - `OffloadApp`: owns `WizardModel` (created after `--selftest` exit; selftest still headless), window `.frame(minWidth: 760, minHeight: 560)` + `.defaultSize(760, 560)` + `.windowResizability(.contentMinSize)`; new `WizardCommands` (`CommandMenu("Wizard")`): Back ⌘[, Continue ⌘], Export More ⇧⌘], Refresh ⌘R, Export ⌘E; items always visible, disabled by model gates (`primaryEnabled` shared with footer)
+  - `WizardShell`: build stamp moved from footer overlay (9 pt `.offset`) to left-panel bottom after `Spacer` at `.caption.monospaced()` (10 pt, secondary); footer overlay removed; footer button uses `model.primaryEnabled`
+  - `Snapshot`: optional `OFFLOAD_SNAPSHOT_SIZE=WxH` (min 760×560) + forces content size on launch; `scripts/snap.sh` captures 10 standard + 8 states (incl. large 1000×700 step 2, light + dark), clears saved window-frame defaults at the end
+  - Verified: `sh scripts/check.sh` 16/16 + imports; bundle `--selftest` 12/12; `sh scripts/snap.sh /tmp/offload-shots/m4` (18 PNGs); pi-main viewed light step1/step5, dark step1, large step2: stamp visible in panel on every step, footer clean, green zoom enabled, large layout sane; Alpha AX-verified resizing (set size 1000×700) and menu enable vectors across all steps + ⌘]/⌘[/⇧⌘] navigation. Not tested: real phone paths; modal-dialog shortcut behavior; VoiceOver menu labels.
 
 ### What's In Progress
 
-- [ ] M4 — native window and keys: resizable window (min 760×560), menu commands + shortcuts (Back, Continue, Refresh, Export), move 9 pt build stamp out of footer to left-panel bottom at 10 pt or larger; keep it always visible
+- [ ] M5 — final verification: snapshots before/after, tests, selftest, mock unchanged, AGENTS/README/progress docs, final report
+  - Details: rerun `sh scripts/snap.sh /tmp/offload-shots/final`, compare with baseline + M2/M3/M4; `sh scripts/check.sh`, bundle `--selftest`, import discipline, mock data unchanged, `git diff --check`
   - Blockers: none
 
 ### What's Next
 
-1. M2 — one title per screen + wording/glossary (idea 2)
-2. M3 — real states: scanning label, disabled Continue reasons, no idle progress bar on step 5 (idea 5)
-3. M4 — resizable window, menu commands/shortcuts, build stamp moved to panel at 10 pt (idea 6)
-4. M5 — final verification: snapshots before/after, tests, selftest, mock unchanged, docs
+1. Complete M5, then report delivered vs verified vs unresolved to the user (no push unless asked).
 
 ## Blockers / Risks
 
@@ -64,17 +67,18 @@
 - **Real-mode scanning (M3)**: counts key off `catalogReady`; `isScanning` excludes locked and failed sessions; removed `DeviceSnapshot.itemCount` / `WizardModel.deviceItemCount` (unused after the switch). Locked phone shows the unlock text, not scanning. Snapshot-only `scanning` forces the state and clears selection (real scanning has scope 0).
 - **Continue reasons (M3)**: only Steps 2 and 4 need footer reasons; Step 1's body already states the reason, Step 4 hides Continue while running, other steps always enabled (except Step 5 footer inert while deleting).
 - **Snapshot scale**: M1 baseline captured at 1744×1408 (2x); one M2 pass came out 872×704 (1x, display scale differed that run); later captures at 1744×1408. Not a code change; compare content, not pixel size across runs.
-- **Build stamp**: move from the footer overlay (9 pt, `.offset`) to the bottom of the left panel at 10 pt or larger, still visible on every screen (keeps the APP1.1 always-visible build identity).
-- **Window**: resizable with a minimum size of 760×560 (content layout must survive resizing).
+- **Build stamp**: moved from the footer overlay (9 pt, `.offset`) to the left-panel bottom at `.caption.monospaced()` (10 pt, secondary) — still visible on every screen; footer overlay removed (M4).
+- **Window (M4)**: resizable with minimum 760×560 (`.contentMinSize`); default launch stays 760×560; saved frame persists for normal launches, snapshot mode forces size and snap.sh clears the saved-frame defaults.
+- **Menu (M4)**: `CommandMenu("Wizard")` — Back ⌘[, Continue ⌘] (steps 1–4), Export More ⇧⌘] (step 5), Refresh ⌘R (step 1), Export ⌘E (step 4 ready); `WizardModel.primaryEnabled` shared by footer and menu; model owned by `OffloadApp` after `--selftest`.
 
 ## Files Modified This Session
 
 - `agents/progress-ui-ux.md` — this progress file (new)
 - `Sources/Offload/Snapshot.swift` — snapshot mode (new)
-- `Sources/Offload/OffloadApp.swift` — `Snapshot.start()` after activation
-- `Sources/Offload/WizardModel.swift` — snapshot-mode demo state + requested step
-- `Sources/Offload/WizardShell.swift` — `.onAppear` fold default for snapshot steps (M1); titles and checklist texts (M2)
-- `scripts/snap.sh` — light/dark snapshot script (new)
+- `Sources/Offload/OffloadApp.swift` — `Snapshot.start()` after activation (M1); model owned by App, resizable window, `WizardCommands` menu (M4)
+- `Sources/Offload/WizardModel.swift` — snapshot-mode state (M1/M3), scanning mirror (M3), `primaryEnabled` (M4)
+- `Sources/Offload/WizardShell.swift` — `.onAppear` fold default (M1); titles/checklist (M2); scanning line + footer reasons (M3); `@ObservedObject`, build stamp in panel, footer gate (M4)
+- `scripts/snap.sh` — light/dark snapshot script (new, M1); state captures + large window + saved-frame cleanup (M3/M4)
 - `scripts/check.sh` — build + tests + import boundary check (new, AGENTS.md)
 - `AGENTS.md` — dotplan shape (Map, Rules, Checks)
 - `CLAUDE.md` — `@AGENTS.md` (new)

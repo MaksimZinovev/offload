@@ -6,7 +6,7 @@ import SwiftUI
 /// (Connected devices, Overview, Selected, Status) and the Back/Continue
 /// footer. The screens keep their current layouts until M3–M6 replace them.
 struct WizardShell: View {
-    @StateObject private var model = WizardModel()
+    @ObservedObject var model: WizardModel
 
     /// Fold state of the three panel folds (Q25): Overview and Selected open
     /// at every step change, Status open on Step 1 / closed on Steps 2–5; a
@@ -43,6 +43,7 @@ struct WizardShell: View {
     // MARK: - Left panel (Q27 blocks)
 
     /// Connected devices is never a fold; Overview/Selected/Status fold.
+    /// The build stamp sits at the panel's bottom, visible on every step.
     private var panel: some View {
         VStack(alignment: .leading, spacing: 14) {
             deviceBlock
@@ -50,6 +51,10 @@ struct WizardShell: View {
             foldBlock("Selected", open: $selectedOpen, rows: { selectedRows })
             foldBlock("Status", open: $statusOpen, rows: { statusRows })
             Spacer()
+            Text(buildInfo)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
         .padding(12)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
@@ -302,18 +307,12 @@ struct WizardShell: View {
                 Button(primaryLabel) { primaryAction() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!nextEnabled)
+                    .disabled(!model.primaryEnabled)
             }
         }
         // Q32: Step 5's footer (Back/Quit/Export more) is inert while the
         // deletion runs — a mid-run reset would leave wrong state.
         .disabled(model.deleteInProgress)
-        .overlay(alignment: .leading) {
-            Text(buildInfo)
-                .font(.system(size: 9).monospaced())
-                .foregroundStyle(.tertiary)
-                .offset(y: 14) // hangs below the bar: never collides with Back/Continue
-        }
         .padding(.top, 8)
     }
 
@@ -358,19 +357,10 @@ struct WizardShell: View {
         }
     }
 
-    private var nextEnabled: Bool {
-        switch model.step {
-        case .connect: model.deviceConnected && !model.deviceLocked
-        case .photos: model.scopeTotal > 0
-        case .progress: model.copyDone
-        default: true
-        }
-    }
-
     /// Why the primary button is off, shown next to it. Step 1's body text
     /// already gives the reason; Step 4's running state hides the button.
     private var nextDisabledReason: String? {
-        guard showsPrimary, !nextEnabled else { return nil }
+        guard showsPrimary, !model.primaryEnabled else { return nil }
         switch model.step {
         case .photos:
             return model.isScanning

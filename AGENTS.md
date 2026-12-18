@@ -19,7 +19,7 @@ Offload is a macOS SwiftUI wizard that copies photos from an iPhone over USB int
 
 - `README.md`: install steps, quickstart, environment gates, troubleshooting, architecture summary.
 - `Package.swift`: targets `OffloadKit` (pure rules), `Offload` (executable app), `OffloadKitTests`; macOS 13, Swift 6 tools, language mode v5; depends on `PhotosExportCore` from `MaksimZinovev/PhotosExport`.
-- `Sources/Offload/OffloadApp.swift`: app entry; `--selftest` short-circuit; activation policy; 760×560 window; snapshot start.
+- `Sources/Offload/OffloadApp.swift`: app entry; `--selftest` short-circuit; app-owned model; resizable window (min 760×560); `Wizard` menu commands (Back ⌘[, Continue ⌘], Export More ⇧⌘], Refresh ⌘R, Export ⌘E); snapshot start.
 - `Sources/Offload/WizardShell.swift`: 5-step chrome — left panel (Connected devices, Overview, Selected, Status), step header with pips, footer (Back, Clear selection, Continue, Quit, Export more), build stamp.
 - `Sources/Offload/WizardModel.swift`: observable state machine — steps, gates, selection, export/delete state, demo fiction, env gates, snapshot step setup.
 - `Sources/Offload/DeviceSource.swift`: the only ImageCaptureCore import — discovery, catalog snapshot, download, deletion call site.
@@ -27,7 +27,7 @@ Offload is a macOS SwiftUI wizard that copies photos from an iPhone over USB int
 - `Sources/Offload/Screens/`: one view per step — `ConnectView`, `ScopeView`, `DestinationView`, `ExportProgressView`, `ConfirmView`.
 - `Sources/OffloadKit/OffloadKit.swift`: Foundation-only rules — `MediaKind`, `CatalogItem`, `SelectionRules`, `CopiedFile`, `NotDeletedFile`, `DeleteRules`, `FileSize`.
 - `Sources/Offload/SelfTest.swift`: headless `--selftest` checks on a temp folder (real file sizes).
-- `Sources/Offload/Snapshot.swift`: env-gated snapshot mode (`OFFLOAD_SNAPSHOT_STEP` / `_APPEARANCE` / `_DIR`), ready file with window number.
+- `Sources/Offload/Snapshot.swift`: env-gated snapshot mode (`OFFLOAD_SNAPSHOT_STEP` / `_APPEARANCE` / `_DIR`, optional `_SCENARIO` / `_SIZE`), ready file with window number.
 - `Sources/Offload/Info.plist`: source bundle plist (key-free release metadata — stamped by `scripts/make-app.sh`).
 - `Tests/OffloadKitTests/OffloadKitTests.swift`: Swift Testing suite for the OffloadKit rules.
 - `scripts/make-app.sh`: build + assemble `.build/Offload.app`, icon from `assets/`, stamps version and commit.
