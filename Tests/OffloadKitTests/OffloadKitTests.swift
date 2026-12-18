@@ -209,7 +209,7 @@ private func writeFile(_ url: URL, bytes: Int) throws {
         canceled: ["b"],
         failed: ["a", "d"],
         requested: ["a", "b", "d"],
-        failReasons: ["a": "the phone refused: read-only", "b": "the file is no longer on the phone"],
+        failReasons: ["a": "the phone refused: read-only", "b": "the photo is no longer on the phone"],
         errorDescription: "the deletion failed",
         checkedOut: []
     )

@@ -7,7 +7,7 @@ struct ScopeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Select photos to copy from device to destination folder")
+            Text("Choose the photos to copy to the destination folder.")
             Toggle("The last \(WizardModel.recentPhotosLimit) photos", isOn: latestBinding)
             Toggle("This year", isOn: yearBinding(WizardModel.currentYear))
             ForEach([2025, 2024, 2023], id: \.self) { year in

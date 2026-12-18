@@ -9,7 +9,7 @@ struct DestinationView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("Select destination folder")
+            Text("Choose where the photos are copied.")
             HStack(alignment: .top, spacing: 24) {
                 Button("Browse") { chooseFolder() }
                 Spacer()

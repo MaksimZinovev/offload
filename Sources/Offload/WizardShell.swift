@@ -6,7 +6,7 @@ import SwiftUI
 /// (Connected devices, Overview, Selected, Status) and the Back/Continue
 /// footer. The screens keep their current layouts until M3–M6 replace them.
 struct WizardShell: View {
-    @StateObject private var model = WizardModel()
+    @ObservedObject var model: WizardModel
 
     /// Fold state of the three panel folds (Q25): Overview and Selected open
     /// at every step change, Status open on Step 1 / closed on Steps 2–5; a
@@ -16,13 +16,13 @@ struct WizardShell: View {
     @State private var statusOpen = true
 
     /// The five checklist texts, verbatim from the review (Q26: one text per
-    /// item on every screen — item 4 is "Export selected files").
+    /// item on every screen — item 4 is "Export selected photos").
     private let statusTexts = [
         "1. Connect iPhone via USB cable.",
         "2. Select photos to copy",
         "3. Select destination folder",
-        "4. Export selected files",
-        "5. Delete files from iPhone",
+        "4. Export selected photos",
+        "5. Delete photos from iPhone",
     ]
 
     var body: some View {
@@ -37,18 +37,26 @@ struct WizardShell: View {
             selectedOpen = true
             statusOpen = model.step == .connect
         }
+        .onAppear { statusOpen = model.step == .connect }
     }
 
     // MARK: - Left panel (Q27 blocks)
 
     /// Connected devices is never a fold; Overview/Selected/Status fold.
+    /// The build stamp sits at the panel's bottom, visible on every step.
     private var panel: some View {
         VStack(alignment: .leading, spacing: 14) {
             deviceBlock
-            foldBlock("Overview", open: $overviewOpen, rows: { overviewRows })
+            foldBlock("Overview",
+                      busy: model.isScanning || model.isRefreshing,
+                      open: $overviewOpen, rows: { overviewRows })
             foldBlock("Selected", open: $selectedOpen, rows: { selectedRows })
             foldBlock("Status", open: $statusOpen, rows: { statusRows })
             Spacer()
+            Text(buildInfo)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
         .padding(12)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
@@ -90,6 +98,7 @@ struct WizardShell: View {
 
     private func foldBlock(
         _ title: String,
+        busy: Bool = false,
         open: Binding<Bool>,
         @ViewBuilder rows: () -> some View
     ) -> some View {
@@ -97,10 +106,19 @@ struct WizardShell: View {
             Button {
                 open.wrappedValue.toggle()
             } label: {
-                HStack {
+                HStack(spacing: 6) {
                     Text(title)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.secondary)
+                    if busy {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityHidden(true)
+                        Text("Scanning iPhone…")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 8)
                     Image(systemName: open.wrappedValue ? "chevron.down" : "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -109,7 +127,7 @@ struct WizardShell: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(open.wrappedValue ? "Hide" : "Show") \(title)")
+            .accessibilityLabel("\(open.wrappedValue ? "Hide" : "Show") \(title)\(busy ? ", scanning iPhone" : "")")
             if open.wrappedValue {
                 rows()
                     .padding(.leading, 14)
@@ -128,15 +146,17 @@ struct WizardShell: View {
         .font(.callout)
     }
 
-    /// Block 2 (the whole device): the demo's fiction constants; in real
-    /// mode only what the browser derives — the item counts once the catalog
-    /// is enumerated and the ETA from the app's own rate formula. Sizes,
-    /// date ranges and anything else the app cannot know show "…"
-    /// (never invented).
+    /// Block 2 (the whole device): the demo's fiction constants, or in real
+    /// mode only what the browser derives — the item counts once the
+    /// catalog is complete and the ETA from the app's own rate formula.
+    /// Sizes, date ranges and anything else the app cannot know show "…"
+    /// (never invented). The rows stay put while scanning/refreshing (the
+    /// indicator lives in the Overview header) so the blocks below do not
+    /// jump.
     private var overviewRows: some View {
         VStack(alignment: .leading, spacing: 4) {
             if model.usesRealDevice {
-                let countsKnown = model.deviceItemCount > 0
+                let countsKnown = model.deviceCatalogReady
                 row("photos", countsKnown ? model.devicePhotoCount.formatted() : "…")
                 row("videos", countsKnown ? model.deviceVideoCount.formatted() : "…")
                 row("total size", "…")
@@ -222,11 +242,11 @@ struct WizardShell: View {
 
     private var stepTitle: String {
         switch model.step {
-        case .connect: "Connect device"
-        case .photos: "Select files"
+        case .connect: "Connect iPhone"
+        case .photos: "Select photos"
         case .destination: "Select destination"
-        case .progress: "Export files"
-        case .confirm: "Delete files"
+        case .progress: "Export photos"
+        case .confirm: "Delete photos"
         }
     }
 
@@ -267,15 +287,23 @@ struct WizardShell: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 8) {
             if model.canGoBack {
                 Button("Back") { model.back() }
             }
             if model.step == .photos {
-                Spacer()
+                Spacer(minLength: 0)
                 Button("Clear selection") { model.clearSelection() }
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if let reason = nextDisabledReason {
+                Text(reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if model.step == .confirm {
                 // Step 5 only (M6): "Quit" closes the app; "Export more" is
                 // the primary on its right.
@@ -285,18 +313,12 @@ struct WizardShell: View {
                 Button(primaryLabel) { primaryAction() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!nextEnabled)
+                    .disabled(!model.primaryEnabled)
             }
         }
         // Q32: Step 5's footer (Back/Quit/Export more) is inert while the
         // deletion runs — a mid-run reset would leave wrong state.
         .disabled(model.deleteInProgress)
-        .overlay(alignment: .leading) {
-            Text(buildInfo)
-                .font(.system(size: 9).monospaced())
-                .foregroundStyle(.tertiary)
-                .offset(y: 14) // hangs below the bar: never collides with Back/Continue
-        }
         .padding(.top, 8)
     }
 
@@ -341,12 +363,19 @@ struct WizardShell: View {
         }
     }
 
-    private var nextEnabled: Bool {
+    /// Why the primary button is off, shown next to it. Step 1's body text
+    /// already gives the reason; Step 4's running state hides the button.
+    private var nextDisabledReason: String? {
+        guard showsPrimary, !model.primaryEnabled else { return nil }
         switch model.step {
-        case .connect: model.deviceConnected && !model.deviceLocked
-        case .photos: model.scopeTotal > 0
-        case .progress: model.copyDone
-        default: true
+        case .photos:
+            return model.isScanning
+                ? "Waiting for the iPhone to finish scanning."
+                : "Select at least one photo to continue."
+        case .progress:
+            return "Copy the photos to continue."
+        default:
+            return nil
         }
     }
 }

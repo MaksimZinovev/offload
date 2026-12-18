@@ -12,7 +12,6 @@ struct ExportProgressView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Export selected files")
             switch model.run {
             case .idle:
                 readyState
@@ -43,9 +42,11 @@ struct ExportProgressView: View {
         return "The copy stopped. \(photos) of \(result.total.formatted()) copied."
     }
 
-    /// Ready: the Export button; the copy starts only on this press.
+    /// Ready: one instruction + the Export button; the copy starts only on
+    /// this press.
     private var readyState: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Text("Copy the selected photos to the destination folder.")
             Button("Export") { model.startExport() }
             if let message = model.lastRunError {
                 Text(message)
@@ -91,12 +92,16 @@ struct ExportProgressView: View {
         return minutes == 1 ? "about 1 minute left" : "about \(minutes) minutes left"
     }
 
-    /// "Copied to <destination> · 0 problems" — or "· N files not copied"
+    /// "Copied to <destination> · 0 problems" — or "· N photos not copied"
     /// when the summary carries failures.
     private func resultLine(_ summary: ExportSummary) -> String {
         let destination = model.exportTargetURL.map(WizardModel.displayPath) ?? "?"
-        return summary.failed == 0
-            ? "Copied to \(destination) · 0 problems"
-            : "Copied to \(destination) · \(summary.failed.formatted()) files not copied"
+        guard summary.failed > 0 else {
+            return "Copied to \(destination) · 0 problems"
+        }
+        let notCopied = summary.failed == 1
+            ? "1 photo not copied"
+            : "\(summary.failed.formatted()) photos not copied"
+        return "Copied to \(destination) · \(notCopied)"
     }
 }

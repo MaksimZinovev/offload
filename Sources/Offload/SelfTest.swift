@@ -180,7 +180,7 @@ enum SelfTest {
             requested: ["a.jpg", "b.jpg"],
             failReasons: [
                 "a.jpg": "the phone refused: read-only",
-                "b.jpg": "the file is no longer on the phone"
+                "b.jpg": "the photo is no longer on the phone"
             ],
             errorDescription: nil,
             checkedOut: [NotDeletedFile(name: "checked.jpg", reason: "the copy is not complete")]

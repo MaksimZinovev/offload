@@ -12,7 +12,7 @@ struct ConfirmView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Delete exported files from iPhone?")
+            Text("Delete exported photos from your iPhone?")
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     deleteControl
@@ -68,7 +68,6 @@ struct ConfirmView: View {
                 Text(error)
             }
             Text("Deleted 0 of \(model.copiedFiles.count.formatted())")
-            ProgressView(value: 0)
         case .running(let done, let total):
             Text("Deleted \(done.formatted()) of \(total.formatted())")
             ProgressView(value: total > 0 ? Double(done) / Double(total) : 0)

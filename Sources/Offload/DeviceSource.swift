@@ -13,12 +13,21 @@ struct DeviceSnapshot {
     /// yellow-dot state); false in the demo's empty snapshot.
     var locked = false
     var deviceName: String?
-    /// Media files on the camera (`camera.mediaFiles`: image, movie, audio;
-    /// folders excluded). 0 while the session opens / enumerates — nothing is
+    /// Photo/video split of `camera.mediaFiles` (folders excluded; audio is
+    /// neither): 0 while the session opens / enumerates — nothing is
     /// fabricated meanwhile; the completed-catalog signal is the final word.
-    var itemCount = 0
     var photoCount = 0
     var videoCount = 0
+    /// The complete content catalog arrived (`deviceDidBecomeReady`): the
+    /// counts are final from here on; before it they are still enumerating.
+    var catalogReady = false
+    /// The session opened with an error other than the lock one — the
+    /// catalog never arrives, so the scanning label must not promise it.
+    var catalogFailed = false
+    /// A Refresh request is in flight on the browser or the session
+    /// (DeviceSource.refresh): the busy state ends on the open result, a
+    /// removal, stop, catalog ready, or the no-camera fallback timer.
+    var refreshing = false
 }
 
 /// Real iPhone discovery (OFFLOAD_DEVICE=real): ICDeviceBrowser over USB
@@ -45,6 +54,19 @@ final class DeviceSource: NSObject, ObservableObject {
     /// Set by the last session-open error (ICC -9943); cleared by a clean
     /// open, a removal, or stop(). Read only in publishSnapshot.
     private var sessionLocked = false
+    /// Complete catalog delivered (deviceDidBecomeReady); cleared when the
+    /// camera comes and goes or the source stops.
+    private var catalogReady = false
+    /// The session opened with an error other than the lock one: the
+    /// catalog will not arrive; cleared by a clean open, removal, or stop.
+    private var sessionOpenFailed = false
+    /// A real Refresh request is pending (Step 1 Refresh); read only in
+    /// publishSnapshot. Cleared by the session open result, a removal, stop,
+    /// catalog ready, or the no-camera fallback timer.
+    private var refreshInFlight = false
+    /// No-camera refresh fallback: a browser with no camera never fires a
+    /// session callback, so the busy state would never end.
+    private var refreshFallbackTimer: Timer?
     /// Completion outlet of the live download run (nil between runs); the
     /// download loop consumes it, and teardown/removal finish() it.
     private var downloadStream: AsyncStream<DownloadResult>.Continuation?
@@ -80,6 +102,7 @@ final class DeviceSource: NSObject, ObservableObject {
     /// more" restarts reuse the one browser. Delegates are nil'd before the
     /// framework objects are released (ICDevice delegates are assign).
     func stop() {
+        clearRefresh()
         lockRetryTimer?.invalidate()
         lockRetryTimer = nil
         browser?.delegate = nil
@@ -91,6 +114,8 @@ final class DeviceSource: NSObject, ObservableObject {
         downloadStream?.finish() // aborts a run in progress
         downloadStream = nil
         sessionLocked = false
+        catalogReady = false
+        sessionOpenFailed = false
         snapshot = DeviceSnapshot()
     }
 
@@ -98,20 +123,49 @@ final class DeviceSource: NSObject, ObservableObject {
 
     /// Step 1 "Refresh" (M4.5-b): a present camera re-opens its session in
     /// place — never the lossy browser restart; restart is for scanning
-    /// anew when no camera is present (the launch path).
+    /// anew when no camera is present (the launch path). Sets `refreshing`
+    /// until the open result / removal / stop ends it; the no-camera restart
+    /// gets a 2 s fallback timer so "No phone found" does not stay busy.
     func refresh() {
+        guard !refreshInFlight else { return }
         if let camera {
+            refreshInFlight = true
+            publishSnapshot()
             camera.requestOpenSession()
         } else {
             stop()
+            refreshInFlight = true
             start()
+            publishSnapshot()
+            let timer = Timer(timeInterval: 2, repeats: false) { [weak self] _ in
+                Self.onMain { self?.finishRefresh() }
+            }
+            RunLoop.main.add(timer, forMode: .default)
+            refreshFallbackTimer = timer
         }
+    }
+
+    /// Clears the refresh state without publishing (the caller publishes
+    /// after its own state changes).
+    private func clearRefresh() {
+        refreshInFlight = false
+        refreshFallbackTimer?.invalidate()
+        refreshFallbackTimer = nil
+    }
+
+    /// The no-camera fallback timer fired: end the busy state and publish.
+    private func finishRefresh() {
+        guard refreshInFlight else { return }
+        clearRefresh()
+        publishSnapshot()
     }
 
     private func cameraAdded(_ device: ICDevice) {
         guard camera == nil, let camera = device as? ICCameraDevice else { return }
         self.camera = camera
         camera.delegate = self
+        catalogReady = false
+        sessionOpenFailed = false
         camera.requestOpenSession()
         publishSnapshot()
     }
@@ -119,7 +173,10 @@ final class DeviceSource: NSObject, ObservableObject {
     private func cameraRemoved(_ device: ICDevice) {
         guard camera != nil, device === camera else { return }
         camera = nil
+        clearRefresh()
         sessionLocked = false
+        catalogReady = false
+        sessionOpenFailed = false
         lockRetryTimer?.invalidate()
         lockRetryTimer = nil
         downloadStream?.finish() // a run in progress aborts with its stream
@@ -190,12 +247,14 @@ final class DeviceSource: NSObject, ObservableObject {
         // device flag joins the error-derived one. Property per Apple docs:
         // access restriction (the passcode gate), not isLocked.
         snap.locked = sessionLocked || polledDeviceLocked
+        snap.catalogReady = catalogReady
+        snap.catalogFailed = sessionOpenFailed
+        snap.refreshing = refreshInFlight
         if let camera {
             snap.deviceName = camera.name ?? camera.productKind ?? "iPhone"
             // One walk per publish; publishes are batch-boundary events, so
             // this stays at batch cost even for the full 2,425-item catalog.
             let mediaFiles = camera.mediaFiles ?? []
-            snap.itemCount = mediaFiles.count
             for item in mediaFiles {
                 switch Self.mediaKind(item) {
                 case .photo: snap.photoCount += 1
@@ -493,7 +552,7 @@ final class DeviceSource: NSObject, ObservableObject {
     /// neutral text)
     private static func deleteReasonText(_ reason: ICDeleteError) -> String {
         switch reason {
-        case .fileMissing: return "the file is no longer on the phone"
+        case .fileMissing: return "the photo is no longer on the phone"
         case .readOnly: return "the phone refused: read-only"
         case .deviceMissing: return "the phone disconnected"
         case .canceled: return "the deletion was canceled"
@@ -525,6 +584,8 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
         // unlocked state) — surfaced for Step 1's Locked state.
         Self.onMain {
             self.sessionLocked = Self.isPhoneLockedError(error)
+            self.sessionOpenFailed = error != nil && !self.sessionLocked
+            self.clearRefresh() // the open result ends a pending Refresh
             if self.sessionLocked {
                 self.scheduleLockRetry()
             } else {
@@ -574,7 +635,11 @@ extension DeviceSource: @preconcurrency ICCameraDeviceDelegate {
     }
 
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {
-        Self.onMain { self.publishSnapshot() } // final read after all batches
+        Self.onMain {
+            self.catalogReady = true
+            self.clearRefresh() // the catalog finished; nothing left to wait for
+            self.publishSnapshot() // final read after all batches
+        }
     }
 
     // Required by the protocol; the discovery slice has nothing for them.
