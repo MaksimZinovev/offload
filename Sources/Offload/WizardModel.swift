@@ -107,8 +107,13 @@ final class WizardModel: ObservableObject {
 
     init() {
         // Q22 resolution: unset env or "real" → real; any other value → demo.
-        usesRealDevice = ProcessInfo.processInfo.environment["OFFLOAD_DEVICE"]
-            .map { $0 == "real" } ?? true
+        // Snapshot mode (OFFLOAD_SNAPSHOT_* set) always uses the demo state.
+        if Snapshot.current != nil {
+            usesRealDevice = false
+        } else {
+            usesRealDevice = ProcessInfo.processInfo.environment["OFFLOAD_DEVICE"]
+                .map { $0 == "real" } ?? true
+        }
         if usesRealDevice {
             ensureDeviceSource().start()
         } else {
@@ -116,6 +121,27 @@ final class WizardModel: ObservableObject {
             // "Refresh" — there is no in-app connect button anymore).
             deviceConnected = true
         }
+        if let snap = Snapshot.current, let target = Step(rawValue: snap.step) {
+            applySnapshotStep(target)
+        }
+    }
+
+    /// Snapshot mode only: land on the requested step through the normal
+    /// navigation gates. Step 5 needs a finished copy, so it gets the demo
+    /// run's completed state (simulated copied files) before moving on.
+    private func applySnapshotStep(_ target: Step) {
+        if target == .confirm {
+            runEstimateMinutes = estimatedMinutes
+            let total = scopeTotal
+            run = .finished(ExportSummary(
+                exported: total,
+                failed: 0,
+                total: total,
+                errorLogURL: MockEngine.demoFolderURL.appendingPathComponent("export_errors.log")
+            ))
+            copiedFiles = MockEngine.simulatedCopiedFiles(displayTotal: total)
+        }
+        while step.rawValue < target.rawValue { next() }
     }
 
     deinit {

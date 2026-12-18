@@ -14,6 +14,8 @@ struct OffloadApp: App {
         // Register as a regular app so the window shows and gets focus.
         NSApplication.shared.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        // Snapshot mode (env-gated; no-op unless the OFFLOAD_SNAPSHOT_* vars are set).
+        Snapshot.start()
     }
 
     var body: some Scene {

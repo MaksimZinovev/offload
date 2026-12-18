@@ -37,6 +37,7 @@ struct WizardShell: View {
             selectedOpen = true
             statusOpen = model.step == .connect
         }
+        .onAppear { statusOpen = model.step == .connect }
     }
 
     // MARK: - Left panel (Q27 blocks)
