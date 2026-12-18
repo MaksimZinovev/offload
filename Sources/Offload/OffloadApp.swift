@@ -31,9 +31,10 @@ struct OffloadApp: App {
                 // idealWidth/idealHeight keep the first launch at 760x560:
                 // .windowResizability(.contentMinSize) opens at the content's
                 // ideal size, which the layout alone makes larger.
-                .frame(minWidth: 760, idealWidth: 760, minHeight: 560, idealHeight: 560)
+                .frame(minWidth: Metric.windowMinWidth, idealWidth: Metric.windowMinWidth,
+                       minHeight: Metric.windowMinHeight, idealHeight: Metric.windowMinHeight)
         }
-        .defaultSize(width: 760, height: 560)
+        .defaultSize(width: Metric.windowMinWidth, height: Metric.windowMinHeight)
         .windowResizability(.contentMinSize)
         .commands {
             WizardCommands(model: model)

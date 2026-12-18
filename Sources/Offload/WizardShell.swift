@@ -4,7 +4,9 @@ import SwiftUI
 /// The 5-step wizard chrome (Q25–Q27): header "Step N/5 - <title>" + 5 pips
 /// in the content column, a full-height left panel with the four blocks
 /// (Connected devices, Overview, Selected, Status) and the Back/Continue
-/// footer. The screens keep their current layouts until M3–M6 replace them.
+/// footer. Restyled with the Offload design kit (design/KIT.md): inset
+/// sidebar panel, quiet cards and rows, 26 pt step title; the step screens
+/// keep their current layouts in this pilot.
 struct WizardShell: View {
     @ObservedObject var model: WizardModel
 
@@ -14,6 +16,16 @@ struct WizardShell: View {
     @State private var overviewOpen = true
     @State private var selectedOpen = true
     @State private var statusOpen = true
+
+    /// Which footer button holds keyboard focus (design/KIT.md focus ring).
+    @FocusState private var focusedFooterButton: FooterButton?
+
+    private enum FooterButton: Hashable {
+        case back
+        case clearSelection
+        case quit
+        case primary
+    }
 
     /// The five checklist texts, verbatim from the review (Q26: one text per
     /// item on every screen — item 4 is "Export selected photos").
@@ -26,12 +38,14 @@ struct WizardShell: View {
     ]
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 0) {
             panel
-                .frame(width: 320)
+                .frame(width: Metric.sidebarWidth)
+                .padding(.leading, Metric.sidebarInset)
+                .padding(.vertical, Metric.sidebarInset)
             content
         }
-        .padding(16)
+        .background(Ink.window)
         .onChange(of: model.step) { _ in
             overviewOpen = true
             selectedOpen = true
@@ -45,55 +59,38 @@ struct WizardShell: View {
     /// Connected devices is never a fold; Overview/Selected/Status fold.
     /// The build stamp sits at the panel's bottom, visible on every step.
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            deviceBlock
-            foldBlock("Overview",
-                      busy: model.isScanning || model.isRefreshing,
-                      open: $overviewOpen, rows: { overviewRows })
-            foldBlock("Selected", open: $selectedOpen, rows: { selectedRows })
-            foldBlock("Status", open: $statusOpen, rows: { statusRows })
-            Spacer()
-            Text(buildInfo)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+        KitSidebarPanel {
+            VStack(alignment: .leading, spacing: Metric.sidebarBlockGap) {
+                deviceBlock
+                VStack(alignment: .leading, spacing: Metric.foldGap) {
+                    foldBlock("Overview",
+                              busy: model.isScanning || model.isRefreshing,
+                              open: $overviewOpen, rows: { overviewRows })
+                    foldBlock("Selected", open: $selectedOpen, rows: { selectedRows })
+                    foldBlock("Status", open: $statusOpen, rows: { statusRows })
+                }
+                Spacer(minLength: 0)
+                KitBuildStamp(text: buildInfo)
+                    .padding(.horizontal, Metric.rowInset)
+            }
         }
-        .padding(12)
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
     }
 
     /// Block 1: the state dot + device name — or grey dot + "No phone
     /// found". The card frame belongs to a connection (mockup 1.3: none
     /// while no phone); the dot is green unlocked, yellow locked (Q23).
     private var deviceBlock: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Connected devices")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(deviceDotColor)
-                    .overlay(Circle().stroke(.secondary, lineWidth: 1))
-                    .frame(width: 10, height: 10)
-                    .accessibilityHidden(true)
-                Text(model.deviceConnected ? model.deviceName : "No phone found")
-                Spacer(minLength: 0)
-            }
-            .padding(10)
-            .background {
-                if model.deviceConnected { RoundedRectangle(cornerRadius: 6).fill(.quinary) }
-            }
-            .overlay {
-                if model.deviceConnected { RoundedRectangle(cornerRadius: 6).stroke(.separator) }
-            }
-        }
+        KitDeviceCard(
+            state: deviceState,
+            name: model.deviceConnected ? model.deviceName : "No phone found"
+        )
     }
 
     /// Q23: green unlocked, yellow locked; no phone is the empty fill over
     /// the shared grey stroke.
-    private var deviceDotColor: Color {
-        if !model.deviceConnected { return .clear }
-        return model.deviceLocked ? .yellow : .green
+    private var deviceState: KitDeviceState {
+        if !model.deviceConnected { return .none }
+        return model.deviceLocked ? .locked : .unlocked
     }
 
     private func foldBlock(
@@ -102,48 +99,16 @@ struct WizardShell: View {
         open: Binding<Bool>,
         @ViewBuilder rows: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                open.wrappedValue.toggle()
-            } label: {
-                HStack(spacing: 6) {
-                    Text(title)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    if busy {
-                        ProgressView()
-                            .controlSize(.small)
-                            .accessibilityHidden(true)
-                        Text("Scanning iPhone…")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: open.wrappedValue ? "chevron.down" : "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: Metric.foldHeaderGap) {
+            KitFoldHeader(title: title, busy: busy, open: open.wrappedValue) {
+                withAnimation(Motion.fold) { open.wrappedValue.toggle() }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(open.wrappedValue ? "Hide" : "Show") \(title)\(busy ? ", scanning iPhone" : "")")
             if open.wrappedValue {
                 rows()
-                    .padding(.leading, 14)
+                    .padding(.horizontal, Metric.rowInset)
+                    .transition(.opacity)
             }
         }
-    }
-
-    /// Label left, value right.
-    private func row(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Text(value)
-        }
-        .font(.callout)
     }
 
     /// Block 2 (the whole device): the demo's fiction constants, or in real
@@ -154,23 +119,26 @@ struct WizardShell: View {
     /// indicator lives in the Overview header) so the blocks below do not
     /// jump.
     private var overviewRows: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Metric.rowGap) {
             if model.usesRealDevice {
                 let countsKnown = model.deviceCatalogReady
-                row("photos", countsKnown ? model.devicePhotoCount.formatted() : "…")
-                row("videos", countsKnown ? model.deviceVideoCount.formatted() : "…")
-                row("total size", "…")
-                row("date range", "…")
-                row("estimated export time",
-                    countsKnown ? WizardModel.minutesText(
-                        WizardModel.exportMinutes(for: model.devicePhotoCount)) : "…")
+                KitValueRow(label: "photos",
+                            value: countsKnown ? model.devicePhotoCount.formatted() : "…")
+                KitValueRow(label: "videos",
+                            value: countsKnown ? model.deviceVideoCount.formatted() : "…")
+                KitValueRow(label: "total size", value: "…")
+                KitValueRow(label: "date range", value: "…")
+                KitValueRow(label: "estimated export time",
+                            value: countsKnown ? WizardModel.minutesText(
+                                WizardModel.exportMinutes(for: model.devicePhotoCount)) : "…")
             } else {
-                row("photos", WizardModel.devicePhotos.formatted())
-                row("videos", WizardModel.deviceVideos.formatted())
-                row("total size", "\(WizardModel.deviceSizeGB) GB")
-                row("date range",
-                    "\(String(WizardModel.deviceYearRange.lowerBound))–\(String(WizardModel.deviceYearRange.upperBound))")
-                row("estimated export time", WizardModel.minutesText(WizardModel.deviceExportMinutes))
+                KitValueRow(label: "photos", value: WizardModel.devicePhotos.formatted())
+                KitValueRow(label: "videos", value: WizardModel.deviceVideos.formatted())
+                KitValueRow(label: "total size", value: "\(WizardModel.deviceSizeGB) GB")
+                KitValueRow(label: "date range",
+                            value: "\(String(WizardModel.deviceYearRange.lowerBound))–\(String(WizardModel.deviceYearRange.upperBound))")
+                KitValueRow(label: "estimated export time",
+                            value: WizardModel.minutesText(WizardModel.deviceExportMinutes))
             }
         }
         .accessibilityElement(children: .combine)
@@ -182,15 +150,16 @@ struct WizardShell: View {
     /// "…". The date range comes from the selected years; the last-10 box
     /// has no known window.
     private var selectedRows: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            row("photos", model.scopeTotal > 0 ? model.scopeTotal.formatted() : "…")
-            row("videos", "…")
-            row("total size", "…")
-            row("date range", selectedRangeText)
-            row("estimated export time",
-                model.scopeTotal > 0 ? WizardModel.minutesText(model.estimatedMinutes) : "…")
-            row("destination folder",
-                model.destination.map { WizardModel.homeRelativePath($0) } ?? "…")
+        VStack(alignment: .leading, spacing: Metric.rowGap) {
+            KitValueRow(label: "photos",
+                        value: model.scopeTotal > 0 ? model.scopeTotal.formatted() : "…")
+            KitValueRow(label: "videos", value: "…")
+            KitValueRow(label: "total size", value: "…")
+            KitValueRow(label: "date range", value: selectedRangeText)
+            KitValueRow(label: "estimated export time",
+                        value: model.scopeTotal > 0 ? WizardModel.minutesText(model.estimatedMinutes) : "…")
+            KitValueRow(label: "destination folder",
+                        value: model.destination.map { WizardModel.homeRelativePath($0) } ?? "…")
         }
         .accessibilityElement(children: .combine)
     }
@@ -204,24 +173,9 @@ struct WizardShell: View {
 
     /// Block 4: the five-item checklist; the ticks come from checklistDone.
     private var statusRows: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Metric.checklistGap) {
             ForEach(Array(zip(statusTexts, model.checklistDone)), id: \.0) { text, done in
-                HStack(alignment: .top, spacing: 8) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 3)
-                            .stroke(.secondary, lineWidth: 1)
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 9, weight: .bold))
-                            .opacity(done ? 1 : 0)
-                    }
-                    .frame(width: 14, height: 14)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                    Text(text)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
+                KitChecklistRow(text: text, done: done)
             }
         }
     }
@@ -230,14 +184,20 @@ struct WizardShell: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
+            KitStepHeader(
+                title: "Step \(model.step.rawValue)/5 - \(stepTitle)",
+                step: model.step.rawValue,
+                total: 5
+            )
+            KitHairline()
             screen
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, 12)
-            Divider()
+                .padding(.horizontal, Metric.contentPageMargin)
+            KitHairline()
             footer
         }
+        .background(Ink.content)
     }
 
     private var stepTitle: String {
@@ -248,29 +208,6 @@ struct WizardShell: View {
         case .progress: "Export photos"
         case .confirm: "Delete photos"
         }
-    }
-
-    private var header: some View {
-        HStack {
-            Text("Step \(model.step.rawValue)/5 - \(stepTitle)")
-            Spacer()
-            pips
-        }
-        .padding(.bottom, 8)
-    }
-
-    /// Five square pips — filled through the current step (mockup).
-    private var pips: some View {
-        HStack(spacing: 6) {
-            ForEach(1...5, id: \.self) { pip in
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(pip <= model.step.rawValue ? Color.accentColor : Color.clear)
-                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(.secondary, lineWidth: 1))
-                    .frame(width: 12, height: 12)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(model.step.rawValue) of 5")
     }
 
     @ViewBuilder
@@ -290,16 +227,20 @@ struct WizardShell: View {
         HStack(spacing: 8) {
             if model.canGoBack {
                 Button("Back") { model.back() }
+                    .buttonStyle(KitSecondaryButtonStyle(focused: focusedFooterButton == .back))
+                    .focused($focusedFooterButton, equals: .back)
             }
             if model.step == .photos {
                 Spacer(minLength: 0)
                 Button("Clear selection") { model.clearSelection() }
+                    .buttonStyle(KitSecondaryButtonStyle(focused: focusedFooterButton == .clearSelection))
+                    .focused($focusedFooterButton, equals: .clearSelection)
             }
             Spacer(minLength: 0)
             if let reason = nextDisabledReason {
                 Text(reason)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .kitType(KitType.meta)
+                    .foregroundStyle(Ink.secondary)
                     .multilineTextAlignment(.trailing)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -308,10 +249,13 @@ struct WizardShell: View {
                 // Step 5 only (M6): "Quit" closes the app; "Export more" is
                 // the primary on its right.
                 Button("Quit") { NSApp.terminate(nil) }
+                    .buttonStyle(KitSecondaryButtonStyle(focused: focusedFooterButton == .quit))
+                    .focused($focusedFooterButton, equals: .quit)
             }
             if showsPrimary {
                 Button(primaryLabel) { primaryAction() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(KitPrimaryButtonStyle(focused: focusedFooterButton == .primary))
+                    .focused($focusedFooterButton, equals: .primary)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!model.primaryEnabled)
             }
@@ -319,7 +263,8 @@ struct WizardShell: View {
         // Q32: Step 5's footer (Back/Quit/Export more) is inert while the
         // deletion runs — a mid-run reset would leave wrong state.
         .disabled(model.deleteInProgress)
-        .padding(.top, 8)
+        .padding(.horizontal, Metric.contentPageMargin)
+        .padding(.vertical, 12)
     }
 
     /// Step 5's primary (Q20/M6): "Export more" — the old "Start again",
