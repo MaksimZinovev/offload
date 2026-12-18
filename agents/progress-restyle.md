@@ -2,7 +2,7 @@
 
 ## Current State
 
-**Last Updated:** 2026-12-18 15:36
+**Last Updated:** 2026-12-18 16:16
 **Session ID:** pi-main (orchestrator) + `alpha` (implementer) on the coms-net hub
 **Active Feature:** Bounded visual restyle pilot — design-from-app on Journal.app, shell first
 
@@ -39,13 +39,15 @@
   - P3 long device names: `KitDeviceCard` wraps up to 2 lines (`.fixedSize` vertical) with `.help(name)` tooltip; KIT updated.
   - Verified: check.sh 16/16 + imports + token checks; fail-open test with temp `space name.swift` `// 0xFFFFFF` failed as expected; measure evidence command ran from clean repo; Alpha selftest 12/12; snapshots `restyle-pr2-fixes` 10+10; pi-main viewed light step1 and check output.
 
+- [x] **PR #2 merged + release v0.3.0 published (2026-12-18)** — PR #2 squash-merged to `main` as `a47e363`; release prep commit `99e9c63` bumps version to 0.3.0 and updates README + DMG Read Me step titles; annotated tag `v0.3.0` pushed; `Offload-0.3.0.dmg` built (1.2M, commit `99e9c63`, sha256 `90af7bdb…`) and published as Latest: https://github.com/MaksimZinovev/offload/releases/tag/v0.3.0.
+
 ### What's In Progress
 
-- Nothing. Bounded Journal pilot epic complete (M1–M3); branch `ui/restyle` local, unpushed.
+- Nothing. Bounded Journal pilot epic complete (M1–M3), PR #2 merged, v0.3.0 released.
 
 ### What's Next
 
-1. User review of `/tmp/offload-shots/restyle-final` snapshots; decide whether to push branch / open PR.
+1. User install/test of Offload 0.3.0 from the DMG.
 2. Optional next epic (out of pilot): restyle step screens using DesignKit (fix toggle accent/body buttons), optionally kit gallery.
 3. Journal sample entries remain in Journal until user deletes them: `Morning walk` and `Weekend plan`.
 
@@ -87,7 +89,7 @@
 
 ## Notes for Next Session
 
-- Branch `ui/restyle` commits: `0c047e3` (M1), `1f23295` (M2), `3ec58e4` (checkpoint docs), `6269bb6` (M3 polish); based on `main` `1636415` (PR #1 merged).
-- Final snapshots: `/tmp/offload-shots/restyle-final` (20 PNGs); earlier `restyle-m2` and `restyle-m3`.
-- Alpha was compacted after M2 and finished M3 at low context (~8% hub).
+- Branch `ui/restyle` merged as PR #2 (`a47e363`); release v0.3.0 tag points to `99e9c63`; main has progress commit after release.
+- Final snapshots: `/tmp/offload-shots/restyle-final` and `restyle-pr2-final` (20 PNGs each); earlier `restyle-m2`, `restyle-m3`, `restyle-pr2-fixes`.
+- Alpha was compacted after M2; hub context ~23% after PR #2 fixes; compact before the next milestone.
 - Journal sample entries remain for user deletion.
