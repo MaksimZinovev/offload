@@ -22,14 +22,19 @@
 
 ### What's In Progress
 
-- [ ] **M2 — Offload `DesignKit` tokens + shell restyle (pending brief)**
-  - Add `Sources/Offload/DesignKit/Tokens.swift` from `design/KIT.md` and shell parts; restyle `WizardShell` only; keep step bodies visually unchanged; no raw values outside tokens.
-  - Keep all states, snapshot env vars, menus, and behavior; macOS 13-safe APIs only.
+- [x] **M2 accepted (pi-main reviewed, 2026-12-18)** — Offload DesignKit tokens + shell restyle:
+  - New `Sources/Offload/DesignKit/Tokens.swift` (Palette raw hex only here; Ink meaning light/dark; KitType; Metric; Motion; KitIcon; Color helpers; macOS 13-safe), `Components/KitButtons.swift` (primary/secondary/fold button styles with hover/pressed/focused/disabled), `Components/KitSidebarParts.swift` (panel, device card, fold header, value row, checklist row), `Components/KitContentParts.swift` (hairline, pips, step header, build stamp).
+  - `Sources/Offload/WizardShell.swift` restyled: 268 pt inset sidebar panel (radius 18, `Ink.sidebar`), `Ink.content` column with 20 pt margins, 26 pt step header + 8×8 pips, footer buttons via kit styles, build stamp pinned bottom; all strings/gates/busy/accessibility/menu behavior preserved.
+  - `scripts/check.sh`: token boundary checks (Palette only in Tokens.swift; no raw hex/Color(red/.font(/systemName:/raw radii/durations in DesignKit + WizardShell; screens out of scope for pilot).
+  - `design/KIT.md` synced to code: sidebar 268, compact sidebar rhythm (value/fold rows 20, gaps 8–12, card padding 10) to fit 560 pt; overlay tokens documented; all adapted values marked.
+  - Untouched: `Screens/*`, `OffloadApp.swift`, `WizardModel.swift`, `Snapshot.swift`, `DeviceSource.swift`, `MockEngine.swift`, `OffloadKit`, `scripts/snap.sh`.
+  - Verified by pi-main: `sh scripts/check.sh` build + 16/16 + imports + token checks; bundle selftest 12/12; viewed `restyle-m2` light/dark step1, light step5, light scanning step1; rows stay put, busy line fits, build stamp visible; `git diff --check` clean.
+  - Minor polish deferred to M3: `check.sh` final echo still says only "build, tests, and import boundaries OK" (should mention token checks); `WizardShell` header comment references old M3–M6 screen plan; screen controls (Step 2 toggles accent, Step 5 default gray buttons) remain visually old by design (pilot shells only).
 
 ### What's Next
 
-1. Send M2 brief to Alpha; review shell restyle; commit.
-2. M3 — check.sh, selftest, snapshots light/dark, review, close pilot.
+1. Ask user about compaction (Alpha hub context ~22% after M2) before M3.
+2. M3 — final verification: fix tiny polish, re-run check/selftest/snap after commit, review light/dark + states, close pilot and report.
 
 ## Blockers / Risks
 
@@ -49,8 +54,12 @@
 ## Files Modified This Session
 
 - `agents/progress-restyle.md` — this progress file (new)
-- `design/KIT.md` — measured Journal tokens/parts (M1)
+- `design/KIT.md` — measured Journal tokens/parts; synced to M2 code (M1/M2)
 - `design/reference/journal-dark.png`, `design/reference/journal-light.png` — Journal reference captures (M1)
+- `Sources/Offload/DesignKit/Tokens.swift` — palette/meaning/scales/icons/helpers (M2)
+- `Sources/Offload/DesignKit/Components/{KitButtons,KitSidebarParts,KitContentParts}.swift` — shell parts (M2)
+- `Sources/Offload/WizardShell.swift` — shell restyle using DesignKit (M2)
+- `scripts/check.sh` — token boundary checks (M2)
 - `.pi/skills/bama/design-from-app/*`, `.pi/skills/bama/design-kit/*` — local-only skills (gitignored)
 
 ## Evidence of Completion

@@ -60,6 +60,8 @@ and are **not** copied.
 | `Ink.sidebarLabel` | `#787474` | `#ACACAC` | sidebar section headers (copied) |
 | `Ink.accent` | `#6054F4` | `#6D7CFF` | selected row text/icon, primary button fill, filled pips, checkbox checked (copied) |
 | `Ink.onAccent` | `#FFFFFF` | `#FFFFFF` | text and check glyph on accent fill (**adapted**: Journal shows no accent buttons) |
+| `Ink.highlight` | `#FFFFFF` | `#FFFFFF` | primary button hover overlay, 6% (**adapted**) |
+| `Ink.pressShade` | `#000000` | `#000000` | pressed overlay, 6% secondary / 10% primary (**adapted**) |
 | `Ink.statusOK` | system green | system green | connected/unlocked device dot (Offload Q23; **adapted**, not from Journal) |
 | `Ink.statusLocked` | system yellow | system yellow | locked device dot (Offload Q23; **adapted**, not from Journal) |
 
@@ -67,14 +69,24 @@ and are **not** copied.
 | Token | Value | Why |
 | --- | --- | --- |
 | `windowMin` | 760×560 | Offload decision; window stays native and resizable |
-| `sidebarWidth` | **248** | measured 200 at 918-wide window; **adapted** so the longest value row fits: "destination folder" 106.1 + gap 8 + `~/Pictures/Offload` 110.5 = 224.6, plus 2×10 padding = 244.6 → 248 |
+| `sidebarWidth` | **268** | measured 200 at 918-wide window; **adapted** so the longest value row fits: "destination folder" 106.1 + gap 8 + `~/Pictures/Offload` 110.5 = 224.6, plus 2×10 panel padding + 2×10 row inset = 264.6 → 268 |
 | `sidebarInset` | 8 | measured: panel spans x 8..207.5, y 8..741.5 |
 | `sidebarRadius` | 18 | measured outer edge: offsets 6.0/2.5/1.0 at dy 4/8/12 fit r=18 |
 | `sidebarPadding` | 10 | measured: panel content starts x=18 (panel x=8) |
-| `sidebarBlockGap` | 16 | measured: card 52..140 → card 156..244 = gap 16 |
+| `rowInset` | 10 | measured: row icon/text starts 10.5 pt inside the pill; rounded to 10 |
+| `hairline` | 0.5 | measured: divider and hairline stroke (0.5 pt) |
+| `disabledOpacity` | 0.4 | **adapted**: disabled controls fade to 40% (KIT parts tables) |
+| `sidebarBlockGap` | 12 | measured card gap 16; **adapted** to 12 to fit the 560 pt window |
+| `foldGap` | 8 | **adapted**: gap between Overview/Selected/Status sections |
+| `foldHeaderGap` | 4 | **adapted**: header → rows |
+| `rowGap` | 2 | **adapted**: value rows inside Overview/Selected |
+| `checklistGap` | 6 | **adapted**: Status rows |
 | `sidebarCardRadius` | 14 | measured (Insights card edge: 4.5/1.5 at dy 4/8) |
+| `sidebarCardPadding` | 10 | measured card inner inset; **adapted** to fit 560 |
 | `sidebarRowHeight` | 32 | measured: selected row y 291..322.5 |
 | `sidebarRowRadius` | 8 | measured corner: 2.5/1.0 at dy 2/4 fit r=8 |
+| `valueRowHeight` | 20 | **adapted** from 24 to fit Overview+Selected+Status in 560 pt |
+| `foldHeaderHeight` | 20 | **adapted** from 24 to fit 560 pt |
 | `rowIconSize` | 17 | measured row icon x 28.5..45.5, y band 17.5 |
 | `rowIconGap` | 10 | measured icon end 45.5 → text start 56 = 10.5 |
 | `contentPageMargin` | 20 | measured: card x 228 = content start 208 + 20; right edge 897.5 = 918 − 20 |
@@ -84,7 +96,6 @@ and are **not** copied.
 | `cardDividerOffset` | 75 | measured: card top 124.5 → divider 199.5 |
 | `cardMetaRowHeight` | 30 | measured: divider 199.5 → card bottom 229.5 |
 | `cardGap` | 20 | measured: 229.5 → 249.5 |
-| `headerHeight` | **28** | **adapted**: Journal's 36 pt search field is toolbar-only; body controls use mac-design 28 |
 | `controlHeight` | **28** | **adapted** (mac-design 22–28; matches row radius 8) |
 | `controlRadius` | 8 | matches measured row radius |
 | `controlPadH` | 12 | **adapted** (mac-design spacing; 4 pt grid) |
@@ -133,7 +144,7 @@ icon rows). Status dots and pips are SwiftUI shapes, not assets.
   pitch ~22.5), unified toolbar ~44 pt tall, search field 36 pt tall inset 8 pt.
 - Offload **adaptation**: keep the native macOS title bar (no hidden title
   bar), keep `760×560` min/default (decision). Layout: window canvas
-  `Ink.window`; left sidebar panel inset 8 pt on left/top/bottom, width 248
+  `Ink.window`; left sidebar panel inset 8 pt on left/top/bottom, width 268
   pt, radius 18 pt, `Ink.sidebar` fill with 0.5 pt `Ink.border`; content
   column fills the rest with `Ink.content`. Content starts at the sidebar
   panel's right edge (measured: panel edge 207.5, content starts 208); its
@@ -143,7 +154,7 @@ icon rows). Status dots and pips are SwiftUI shapes, not assets.
 
 ### Sidebar panel
 Anatomy: inset panel with rounded corners, 10 pt inner padding.
-Size: width 248, inset 8, radius 18, padding 10.
+Size: width 268, inset 8, radius 18, padding 10; rows inset 10.
 | State | Fill | Edge |
 | --- | --- | --- |
 | rest | `Ink.sidebar` | 0.5 pt `Ink.border` |
@@ -151,7 +162,7 @@ Size: width 248, inset 8, radius 18, padding 10.
 ### Sidebar card (device block)
 Anatomy: label (`sidebarSection`) + 6 pt gap + row with 10 pt dot + 8 pt gap
 + device name (`sidebarRow`). Content-driven height, minimum 56.
-Size: radius 14, padding 12, fill `Ink.card`, 0.5 pt `Ink.divider` edge.
+Size: radius 14, padding 10, fill `Ink.card`, 0.5 pt `Ink.divider` edge.
 | State | Fill | Text | Dot |
 | --- | --- | --- | --- |
 | connected, unlocked | `Ink.card` | `Ink.text` | `Ink.statusOK` |
@@ -162,7 +173,8 @@ Size: radius 14, padding 12, fill `Ink.card`, 0.5 pt `Ink.divider` edge.
 Anatomy: label (`sidebarSection`, `Ink.sidebarLabel`), optional busy spinner
 + "Scanning iPhone…" (`meta`, `Ink.secondary`), chevron right/down 11 pt
 semibold (`Ink.secondary`). Button is a real `Button` (`plain` style) with a
-`contentShape` row; height 24, spacing 8. Collapsed rows are hidden.
+`contentShape` row; horizontal inset 10, height 20, spacing 8. Collapsed
+rows are hidden.
 | State | Fill | Text | Chevron |
 | --- | --- | --- | --- |
 | rest | none | `Ink.sidebarLabel` | `Ink.secondary` |
@@ -174,7 +186,7 @@ semibold (`Ink.secondary`). Button is a real `Button` (`plain` style) with a
 ### Value row
 Anatomy: label left (`sidebarRow`, `Ink.secondary`), value right
 (`sidebarRow`, `Ink.text`, `.monospacedDigit()` for numbers), 8 pt minimum gap.
-Size: height 24, baseline-aligned. Values that cannot be known stay "…"
+Size: height 20, baseline-aligned. Values that cannot be known stay "…"
 (no invention). Rows never wrap; long values truncate with tooltip.
 | State | Text |
 | --- | --- |
@@ -190,7 +202,9 @@ Anatomy: 14×14 box (radius 3, 1 pt stroke) + 8 pt gap + 13 pt label.
 
 ### Step header and pips
 Anatomy: title (`pageTitle`, `Ink.text`) left; 5 pips right (8×8, radius 2,
-gap 6); 12 pt bottom padding; 0.5 pt `Ink.divider` below.
+gap 6); 20 pt horizontal margin, 16 pt top / 12 pt bottom padding;
+0.5 pt `Ink.divider` below. Footer has 20 pt horizontal margin and 12 pt
+top/bottom padding.
 | State | Pip fill | Pip stroke |
 | --- | --- | --- |
 | done / current | `Ink.accent` | none |
@@ -220,11 +234,13 @@ single line, truncates. Text stays `Offload <version> · <commit>` (or
   type sizes and weights, sidebar inset/width ratio source, sidebar radius,
   row height/radius/icon size/gap, card radius/padding/height/divider/gap,
   page margins, spacing rhythm.
-- **Adapted:** opaque surfaces (Journal is translucent), sidebar width 248 at
-  Offload's 760×560 (Journal 200 at 918), native title bar kept, 28 pt body
-  controls (Journal's 36 pt search is toolbar-only), pips/checkbox/focus ring
-  (Offload parts not in Journal), monospaced build stamp, status dot colors,
-  Offload strings and 5-step flow unchanged.
+- **Adapted:** opaque surfaces (Journal is translucent), sidebar width 268 at
+  Offload's 760×560 (Journal 200 at 918), compact sidebar rhythm (value rows
+  20, fold headers 20, section gaps 8–12) to fit all four blocks in 560 pt,
+  native title bar kept, 28 pt body controls (Journal's 36 pt search is
+  toolbar-only), pips/checkbox/focus ring (Offload parts not in Journal),
+  monospaced build stamp, status dot colors, Offload strings and 5-step flow
+  unchanged.
 - **Not copied:** Journal logo/butterfly icon, purple Insights gradient,
   Places map, 3-column writing layout, search field, toolbar, Liquid Glass.
 
