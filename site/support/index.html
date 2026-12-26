@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support - Offload Photos</title>
+  <meta name="description" content="Help and contact for Offload Photos.">
+  <link rel="icon" href="../icon.png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <main>
+    <header class="site">
+      <a class="brand" href="../">
+        <img src="../icon.png" alt="">
+        Offload Photos
+      </a>
+      <nav>
+        <a href="../">Home</a>
+        <a href="./" aria-current="page">Support</a>
+        <a href="../privacy/">Privacy</a>
+      </nav>
+    </header>
+
+    <h1>Support</h1>
+    <p class="lead">Need help with Offload Photos? Email us at <a href="mailto:mzn.appstore@fastmail.com">mzn.appstore@fastmail.com</a>.</p>
+
+    <div class="card">
+      <h2>When you write to us</h2>
+      <p>Tell us your macOS version, which iPhone you use, what you did, and what happened. Do not attach personal photos or private files. If you want to send an error log, open it and remove any personal information first.</p>
+    </div>
+
+    <h2>Common questions</h2>
+
+    <details>
+      <summary>My iPhone does not show in Step 1</summary>
+      <p>Unlock the iPhone. If the phone asks to trust this computer, tap Trust. Use a USB cable that connects the phone to the Mac directly, then click Refresh in the app. The first connection can take a few seconds.</p>
+    </details>
+
+    <details>
+      <summary>The photo count shows "…" and "Scanning iPhone…"</summary>
+      <p>The app is still loading the photo list from the phone. Large photo libraries take longer. Wait until the count appears.</p>
+    </details>
+
+    <details>
+      <summary>Where do the copied photos go?</summary>
+      <p>By default, files go to <code>Pictures/Offload</code> in your home folder. The app creates a subfolder for each year and month and keeps the camera's original filenames. You can choose another folder in Step 3 with the Browse button.</p>
+    </details>
+
+    <details>
+      <summary>Does the app delete photos from my iPhone?</summary>
+      <p>Only after you press Delete on Step 5 and confirm. Before it asks the phone to delete anything, the app checks that each copy is in the destination folder and has the same byte size. Deleted photos stay in Recently Deleted on the iPhone for 30 days.</p>
+    </details>
+
+    <details>
+      <summary>Why did some photos stay on the phone?</summary>
+      <p>If a copy is missing or has a different size, the app keeps the original on the phone. The result screen lists each photo it did not delete. Copy the missing file again, then repeat the Delete step if you still want to remove the original.</p>
+    </details>
+
+    <details>
+      <summary>What is export_errors.log?</summary>
+      <p>If a copy fails, the app can write a file called <code>export_errors.log</code> in the folder you picked. It holds filenames, paths, and error messages. The app never sends it anywhere. You can open or delete it in Finder. It is written only when something fails.</p>
+    </details>
+
+    <details>
+      <summary>Which permissions does the app use?</summary>
+      <p>Offload Photos runs in the Mac App Store sandbox. It uses USB access to talk to the connected iPhone, Photos access to read the phone's photo details, and access to the destination folder you choose. Read the <a href="../privacy/">privacy policy</a> for details.</p>
+    </details>
+
+    <details>
+      <summary>How do I uninstall the app?</summary>
+      <p>Quit Offload Photos, then move it from the Applications folder to the Trash. Your copied photos stay in the folder you chose until you delete them.</p>
+    </details>
+
+    <footer class="site">
+      <p>&copy; 2026 LIFELIKO PTY LTD. <a href="../">Home</a> &middot; <a href="../privacy/">Privacy</a></p>
+    </footer>
+  </main>
+</body>
+</html>
