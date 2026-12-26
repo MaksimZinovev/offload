@@ -82,6 +82,21 @@ public enum SelectionRules {
     }
 }
 
+/// Overview facts derived from the loaded phone catalog (real-device mode).
+public enum DeviceFacts {
+    /// Sum of non-negative byte sizes; 0 when there are none.
+    public static func totalBytes(_ sizes: [Int]) -> Int64 {
+        sizes.reduce(0) { $0 + Int64(max(0, $1)) }
+    }
+
+    /// Capture-year span; nil when no dates are available.
+    public static func yearRange(_ dates: [Date], calendar: Calendar = .current) -> ClosedRange<Int>? {
+        let years = dates.map { calendar.component(.year, from: $0) }
+        guard let low = years.min(), let high = years.max() else { return nil }
+        return low...high
+    }
+}
+
 // MARK: - Delete check (Q28) and result classification (Q32)
 
 /// One photo this run copied — the delete candidate (Q28's pair: phone

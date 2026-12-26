@@ -68,6 +68,8 @@ its release page for what changed.
 sh scripts/make-dmg.sh    # -> dist/Offload-<version>.dmg (app + Read Me.rtf, ad-hoc signed)
 ```
 
+For App Store preparation, `sh scripts/make-app.sh --app-store` assembles the iPhone-only release candidate at `.build/app-store/Offload Photos.app`. Distribution signing is a separate step. The commands below use the GitHub edition.
+
 ## Quickstart
 
 **Requirements:** macOS 13+ · Swift 6 toolchain (Xcode or Command Line
@@ -169,10 +171,28 @@ Mac-library engine applies only in `OFFLOAD_DEVICE=off`).
 
 ## Privacy
 
-Everything runs locally; nothing leaves your machine. The iPhone deletion
-runs only when you press "Delete" on Step 5 and confirm it; each photo is
-verified in the destination folder first (same size), and deleted photos
-stay in **Recently Deleted** on the iPhone for 30 days.
+Offload Photos, published by LIFELIKO PTY LTD, uses the name of your
+connected iPhone and photo information such as filenames, capture dates,
+and file sizes to show what is available and verify each copy. It copies
+the photos and videos you select over USB to a folder on your Mac. The
+app has no account, analytics, advertising, or upload service. We do
+not collect or share information from the app.
+
+Copies stay in the destination folder until you move or delete them.
+If a copy fails, the app can write a local `export_errors.log` in that
+folder with filenames, paths, and error messages. You can delete the
+log in Finder. The app does not send it to us.
+
+Offload deletes originals from your iPhone only after you select
+**Delete** and confirm. It checks each copy in the destination before
+requesting deletion. Deleted photos stay in **Recently Deleted** on
+your iPhone for 30 days unless you remove them there sooner.
+
+Disconnect your iPhone to end the app's access to it. Use
+[Offload's GitHub repository](https://github.com/MaksimZinovev/offload)
+for support. If you choose to share files or logs when asking for
+support, remove personal information before posting to the public
+repository.
 
 ## Roadmap
 

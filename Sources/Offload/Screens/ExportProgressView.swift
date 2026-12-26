@@ -1,6 +1,8 @@
 import SwiftUI
 import AppKit
+#if !OFFLOAD_APP_STORE
 import PhotosExportCore
+#endif
 
 /// Step 4 (Q21): "Export" starts the copy; one live control set per state —
 /// ready (+ the stop reason when the last run died), copying (bar + Cancel),

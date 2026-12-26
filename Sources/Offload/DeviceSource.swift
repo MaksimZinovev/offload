@@ -1,12 +1,28 @@
 import Foundation
 import ImageCaptureCore
 import OffloadKit
-import PhotosExportCore
 import UniformTypeIdentifiers
+
+#if OFFLOAD_APP_STORE
+enum ExportEvent {
+    case started(total: Int)
+    case assetExported(index: Int, total: Int, isVideo: Bool)
+    case assetFailed(index: Int, total: Int, isVideo: Bool, summary: String)
+}
+
+struct ExportSummary {
+    let exported: Int
+    let failed: Int
+    let total: Int
+    let errorLogURL: URL
+}
+#else
+import PhotosExportCore
+#endif
 
 /// One device seen through the ImageCaptureCore browser — the wizard's
 /// real-mode truth (IC1). Photo/video split falls out of item UTIs for free;
-/// stats we cannot derive (GB size, year range) are not here at all.
+/// total bytes and the capture-year range come from the loaded catalog.
 struct DeviceSnapshot {
     var connected = false
     /// Session open failed with ICC -9943 — the phone is locked (Step 1's
@@ -24,10 +40,25 @@ struct DeviceSnapshot {
     /// The session opened with an error other than the lock one — the
     /// catalog never arrives, so the scanning label must not promise it.
     var catalogFailed = false
+    /// Sum of photo and video byte sizes from the loaded catalog; 0 when
+    /// unknown. Shown only after the catalog completes.
+    var totalBytes: Int64 = 0
+    /// Capture-year span of photo and video items; nil when no dates.
+    var yearRange: ClosedRange<Int>?
     /// A Refresh request is in flight on the browser or the session
     /// (DeviceSource.refresh): the busy state ends on the open result, a
     /// removal, stop, catalog ready, or the no-camera fallback timer.
     var refreshing = false
+}
+
+/// Live stats for a screen-5 selection (real-device mode).
+struct SelectionStats {
+    let count: Int
+    let videoCount: Int
+    let totalBytes: Int64
+    let yearRange: ClosedRange<Int>?
+
+    static let empty = SelectionStats(count: 0, videoCount: 0, totalBytes: 0, yearRange: nil)
 }
 
 /// Real iPhone discovery (OFFLOAD_DEVICE=real): ICDeviceBrowser over USB
@@ -255,13 +286,24 @@ final class DeviceSource: NSObject, ObservableObject {
             // One walk per publish; publishes are batch-boundary events, so
             // this stays at batch cost even for the full 2,425-item catalog.
             let mediaFiles = camera.mediaFiles ?? []
+            var sizes: [Int] = []
+            var dates: [Date] = []
             for item in mediaFiles {
                 switch Self.mediaKind(item) {
-                case .photo: snap.photoCount += 1
-                case .video: snap.videoCount += 1
-                case .other: break
+                case .photo:
+                    snap.photoCount += 1
+                case .video:
+                    snap.videoCount += 1
+                case .other:
+                    continue
+                }
+                if let file = item as? ICCameraFile {
+                    sizes.append(Int(file.fileSize))
+                    if let date = file.creationDate { dates.append(date) }
                 }
             }
+            snap.totalBytes = DeviceFacts.totalBytes(sizes)
+            snap.yearRange = DeviceFacts.yearRange(dates)
         }
         snapshot = snap
     }
@@ -403,22 +445,44 @@ final class DeviceSource: NSObject, ObservableObject {
         camera.cancelDownload()
     }
 
-    /// Live-catalog count for a screen-5 selection — the estimator-side
+    /// Live-catalog stats for a screen-5 selection — the estimator-side
     /// mirror of the IC2 download prep (same walk: photo/video media only,
     /// missing creation date skipped, never crash). Pull-style: the model
     /// calls this on need (a ~2.4K-item walk is bounded; no new publishes).
     /// Catalog 0/incomplete shows the live count as-is — never a placeholder.
-    func selectionCount(for selection: DeviceSelection) -> Int {
-        guard let camera, camera.hasOpenSession, let mediaFiles = camera.mediaFiles else { return 0 }
+    func selectionStats(for selection: DeviceSelection) -> SelectionStats {
+        guard let camera, camera.hasOpenSession, let mediaFiles = camera.mediaFiles else {
+            return .empty
+        }
         let items = mediaFiles.compactMap { raw -> CatalogItem? in
             guard let file = raw as? ICCameraFile else { return nil }
             return CatalogItem(
                 name: file.name ?? "",
                 kind: Self.mediaKind(raw),
-                creationDate: file.creationDate
+                creationDate: file.creationDate,
+                phoneSize: Int(file.fileSize)
             )
         }
-        return SelectionRules.selectedIndices(of: items, selection: selection).count
+        let indices = SelectionRules.selectedIndices(of: items, selection: selection)
+        var sizes: [Int] = []
+        var dates: [Date] = []
+        var videos = 0
+        for index in indices {
+            let item = items[index]
+            if item.kind == .video { videos += 1 }
+            sizes.append(item.phoneSize)
+            if let date = item.creationDate { dates.append(date) }
+        }
+        return SelectionStats(
+            count: indices.count,
+            videoCount: videos,
+            totalBytes: DeviceFacts.totalBytes(sizes),
+            yearRange: DeviceFacts.yearRange(dates)
+        )
+    }
+
+    func selectionCount(for selection: DeviceSelection) -> Int {
+        selectionStats(for: selection).count
     }
 
     /// ICC callbacks arrive off-main; all state above is main-actor.

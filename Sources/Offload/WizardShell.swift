@@ -126,8 +126,14 @@ struct WizardShell: View {
                             value: countsKnown ? model.devicePhotoCount.formatted() : "…")
                 KitValueRow(label: "videos",
                             value: countsKnown ? model.deviceVideoCount.formatted() : "…")
-                KitValueRow(label: "total size", value: "…")
-                KitValueRow(label: "date range", value: "…")
+                KitValueRow(label: "total size",
+                            value: countsKnown && model.deviceTotalBytes > 0
+                                ? WizardModel.sizeText(model.deviceTotalBytes)
+                                : "…")
+                KitValueRow(label: "date range",
+                            value: countsKnown
+                                ? model.deviceYearRange.map(WizardModel.yearRangeText) ?? "…"
+                                : "…")
                 KitValueRow(label: "estimated export time",
                             value: countsKnown ? WizardModel.minutesText(
                                 WizardModel.exportMinutes(for: model.devicePhotoCount)) : "…")
@@ -150,14 +156,27 @@ struct WizardShell: View {
     /// "…". The date range comes from the selected years; the last-10 box
     /// has no known window.
     private var selectedRows: some View {
-        VStack(alignment: .leading, spacing: Metric.rowGap) {
+        let realStats = model.usesRealDevice ? model.selectionStats : nil
+        let hasSelection = model.scopeTotal > 0
+        return VStack(alignment: .leading, spacing: Metric.rowGap) {
             KitValueRow(label: "photos",
-                        value: model.scopeTotal > 0 ? model.scopeTotal.formatted() : "…")
-            KitValueRow(label: "videos", value: "…")
-            KitValueRow(label: "total size", value: "…")
-            KitValueRow(label: "date range", value: selectedRangeText)
+                        value: hasSelection ? model.scopeTotal.formatted() : "…")
+            KitValueRow(label: "videos",
+                        value: model.usesRealDevice
+                            ? (hasSelection ? realStats.map { $0.videoCount.formatted() } ?? "…" : "…")
+                            : "…")
+            KitValueRow(label: "total size",
+                        value: model.usesRealDevice
+                            ? (hasSelection && (realStats?.totalBytes ?? 0) > 0
+                                ? WizardModel.sizeText(realStats?.totalBytes ?? 0)
+                                : "…")
+                            : "…")
+            KitValueRow(label: "date range",
+                        value: model.usesRealDevice
+                            ? (hasSelection ? realStats?.yearRange.map(WizardModel.yearRangeText) ?? "…" : "…")
+                            : selectedRangeText)
             KitValueRow(label: "estimated export time",
-                        value: model.scopeTotal > 0 ? WizardModel.minutesText(model.estimatedMinutes) : "…")
+                        value: hasSelection ? WizardModel.minutesText(model.estimatedMinutes) : "…")
             KitValueRow(label: "destination folder",
                         value: model.destination.map { WizardModel.homeRelativePath($0) } ?? "…")
         }

@@ -84,8 +84,8 @@ and are **not** copied.
 | `rowInset` | 10 | measured: row icon/text starts 10.5 pt inside the pill; rounded to 10 |
 | `hairline` | 0.5 | measured: divider and hairline stroke (0.5 pt) |
 | `disabledOpacity` | 0.4 | **adapted**: disabled controls fade to 40% (KIT parts tables) |
-| `sidebarBlockGap` | 12 | measured card gap 16; **adapted** to 12 to fit the 560 pt window |
-| `foldGap` | 8 | **adapted**: gap between Overview/Selected/Status sections |
+| `sidebarBlockGap` | 16 | measured card gap 16; adapted from 12 on 2026-12-26 for more section spacing within the 560 pt window |
+| `foldGap` | 12 | adapted on 2026-12-26 for more space between Overview/Selected/Status sections within the 560 pt window |
 | `foldHeaderGap` | 4 | **adapted**: header → rows |
 | `rowGap` | 2 | **adapted**: value rows inside Overview/Selected |
 | `checklistGap` | 6 | **adapted**: Status rows |

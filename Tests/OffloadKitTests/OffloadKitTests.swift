@@ -343,3 +343,18 @@ private func writeFile(_ url: URL, bytes: Int) throws {
             == "/tmp/offload-out/2025/01"
     )
 }
+
+// MARK: - Device facts
+
+@Test func deviceFactsSumSizesAndIgnoreNegativeValues() {
+    #expect(DeviceFacts.totalBytes([12, 0, 20]) == 32)
+    #expect(DeviceFacts.totalBytes([-4, 5]) == 5)
+    #expect(DeviceFacts.totalBytes([]) == 0)
+}
+
+@Test func deviceFactsYearRangeHandlesEmptyAndSingleYear() {
+    let dates = [utcDate(2024, 5, 1), utcDate(2019, 12, 31), utcDate(2026, 1, 2)]
+    #expect(DeviceFacts.yearRange(dates, calendar: utcCalendar) == 2019...2026)
+    #expect(DeviceFacts.yearRange([], calendar: utcCalendar) == nil)
+    #expect(DeviceFacts.yearRange([utcDate(2026, 1, 2)], calendar: utcCalendar) == 2026...2026)
+}

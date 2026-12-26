@@ -5,6 +5,7 @@ import OffloadKit
 /// (fresh byte sizes) in a fresh temp folder. Prints one line per check and
 /// returns 0 when all pass, 1 otherwise. No device, no window, no network.
 enum SelfTest {
+    @MainActor
     static func run() -> Int32 {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -152,6 +153,13 @@ enum SelfTest {
             SelectionRules.isAlreadyCopied(name: "match.jpg", in: dir)
                 && !SelectionRules.isAlreadyCopied(name: "absent.jpg", in: dir),
             "existing or missing file got the wrong answer"
+        )
+
+        let displayedDefault = WizardModel.displayPath(WizardModel.defaultDestination)
+        check(
+            "display-default-path",
+            displayedDefault == "~/Pictures/Offload",
+            "got \(displayedDefault)"
         )
 
         let outcome = DeleteRules.classify(

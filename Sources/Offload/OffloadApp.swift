@@ -10,18 +10,22 @@ struct OffloadApp: App {
     @StateObject private var model: WizardModel
 
     init() {
+        #if !OFFLOAD_APP_STORE
         // `--selftest` runs headless on a temp folder: exit before any
         // activation or window (SelfTest cleans up before returning).
         if CommandLine.arguments.contains("--selftest") {
             exit(SelfTest.run())
         }
+        #endif
         // `swift run` launches a bare executable — no bundle, so macOS
         // defaults it to background-only and the window stays invisible.
         // Register as a regular app so the window shows and gets focus.
         NSApplication.shared.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        #if !OFFLOAD_APP_STORE
         // Snapshot mode (env-gated; no-op unless the OFFLOAD_SNAPSHOT_* vars are set).
         Snapshot.start()
+        #endif
         _model = StateObject(wrappedValue: WizardModel())
     }
 
@@ -38,6 +42,13 @@ struct OffloadApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             WizardCommands(model: model)
+            #if OFFLOAD_APP_STORE
+            CommandGroup(after: .appInfo) {
+                if let policy = URL(string: "https://maksimzinovev.github.io/offload/privacy/") {
+                    Link("Privacy Policy", destination: policy)
+                }
+            }
+            #endif
         }
     }
 }

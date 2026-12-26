@@ -1,15 +1,15 @@
 import Combine
 import Foundation
 import OffloadKit
+#if !OFFLOAD_APP_STORE
 import PhotosExportCore
+#endif
 
 /// The wizard's state machine. Single-threaded on the main actor; all state
 /// is enum/Bool/URL values — no optional piles.
 ///
-/// Types consumed from PhotosExportCore (ExportEvent, ExportRequest,
-/// ExportSummary, YearSelection, LineLogger) are the real engine's types;
-/// the event source is the mock by default (see MockEngine;
-/// `OFFLOAD_ENGINE=real` runs the real engine instead).
+/// The iPhone browser supplies the catalog and runs copies and deletions.
+/// The GitHub edition also supports the Mac library and demo modes.
 @MainActor
 final class WizardModel: ObservableObject {
     enum Step: Int {
@@ -34,6 +34,9 @@ final class WizardModel: ObservableObject {
     @Published private(set) var deviceName = WizardModel.fictionDeviceName
     @Published private(set) var devicePhotoCount = 0
     @Published private(set) var deviceVideoCount = 0
+    /// Real-mode overview stats from the loaded catalog; 0/nil when unknown.
+    @Published private(set) var deviceTotalBytes: Int64 = 0
+    @Published private(set) var deviceYearRange: ClosedRange<Int>?
     /// Mirrors DeviceSnapshot.catalogReady — the complete catalog arrived,
     /// so the counts are final (an empty phone reads 0, not "…").
     @Published private(set) var deviceCatalogReady = false
@@ -124,6 +127,10 @@ final class WizardModel: ObservableObject {
     private var deviceCancellable: AnyCancellable?
 
     init() {
+        #if OFFLOAD_APP_STORE
+        usesRealDevice = true
+        ensureDeviceSource().start()
+        #else
         // Q22 resolution: unset env or "real" → real; any other value → demo.
         // Snapshot mode (OFFLOAD_SNAPSHOT_* set) always uses the demo state.
         if Snapshot.current != nil {
@@ -143,8 +150,10 @@ final class WizardModel: ObservableObject {
             applySnapshotScenario(snap.scenario)
             applySnapshotStep(target)
         }
+        #endif
     }
 
+    #if !OFFLOAD_APP_STORE
     /// Snapshot mode only: states the demo cannot reach on its own — the
     /// real-mode scanning label (a scanning phone has no selection yet) and
     /// an empty selection (Continue's disabled reason).
@@ -190,6 +199,7 @@ final class WizardModel: ObservableObject {
             remaining -= 1
         }
     }
+    #endif
 
     deinit {
         // Nonisolated cleanup; the model deinits on the main thread
@@ -207,6 +217,8 @@ final class WizardModel: ObservableObject {
         if let name = snap.deviceName, !name.isEmpty { deviceName = name }
         devicePhotoCount = snap.photoCount
         deviceVideoCount = snap.videoCount
+        deviceTotalBytes = snap.totalBytes
+        deviceYearRange = snap.yearRange
         deviceCatalogReady = snap.catalogReady
         isScanning = snap.connected && !snap.locked && !snap.catalogReady && !snap.catalogFailed
         deviceRefreshing = snap.refreshing
@@ -274,20 +286,22 @@ final class WizardModel: ObservableObject {
     var exportTargetURL: URL? { destination }
 
     /// Path text without a trailing slash (URLs of directory targets keep one).
+    /// Abbreviates the user's home directory as `~`, including the sandbox
+    /// container home, so the default shows as `~/Pictures/Offload`.
     static func displayPath(_ url: URL) -> String {
         var path = url.path(percentEncoded: false)
         while path.count > 1 && path.hasSuffix("/") { path.removeLast() }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        if path == home { return "~" }
+        if path.hasPrefix(home + "/") {
+            path = "~" + path.dropFirst(home.count)
+        }
         return path
     }
 
     /// Path text abbreviated under the home directory (for the suggested default).
     static func homeRelativePath(_ url: URL) -> String {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        var path = displayPath(url)
-        if path.hasPrefix(home) {
-            path = "~" + path.dropFirst(home.count)
-        }
-        return path
+        displayPath(url)
     }
 
     // MARK: - Selection (screen 5)
@@ -335,13 +349,27 @@ final class WizardModel: ObservableObject {
     /// - Real-engine mode (OFFLOAD_ENGINE=real, Mac libraries): STILL the
     ///   fictional yearCounts — an engine-side count API is the later
     ///   bridge; no PHAsset fetches are invented here.
+    private var deviceSelection: DeviceSelection {
+        latestSelected
+            ? .latest(exportCount ?? Self.recentPhotosLimit)
+            : .years(selectedYears.sorted())
+    }
+
+    /// Live stats for the current selection in real-device mode.
+    var selectionStats: SelectionStats? {
+        guard usesRealDevice, let source = deviceSource else { return nil }
+        return source.selectionStats(for: deviceSelection)
+    }
+
     var scopeTotal: Int {
         if usesRealDevice, let source = deviceSource {
-            return source.selectionCount(
-                for: latestSelected ? DeviceSelection.latest(exportCount ?? Self.recentPhotosLimit) : .years(selectedYears.sorted())
-            )
+            return source.selectionCount(for: deviceSelection)
         }
+        #if OFFLOAD_APP_STORE
+        return 0
+        #else
         return (latestSelected ? Self.recentPhotosLimit : 0) + selectedYears.reduce(0) { $0 + (Self.yearCounts[$1] ?? 0) }
+        #endif
     }
 
     /// ~540 photos/min, rounded up — the transfer-rate fiction stays for
@@ -355,6 +383,16 @@ final class WizardModel: ObservableObject {
     /// "1 min" for one minute, "N mins" for more — one place for the app.
     static func minutesText(_ minutes: Int) -> String {
         minutes == 1 ? "1 min" : "\(minutes) mins"
+    }
+
+    static func sizeText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    static func yearRangeText(_ range: ClosedRange<Int>) -> String {
+        range.lowerBound == range.upperBound
+            ? "\(range.lowerBound)"
+            : "\(range.lowerBound)–\(range.upperBound)"
     }
 
     // MARK: - Step 4 run-state helpers (the Status ticks and footer gates)
@@ -378,7 +416,11 @@ final class WizardModel: ObservableObject {
     var canDelete: Bool {
         guard copyDone, !copiedFiles.isEmpty, deviceConnected else { return false }
         guard case .idle = deleteState else { return false }
+        #if OFFLOAD_APP_STORE
+        return deviceSource != nil
+        #else
         return usesRealDevice || !Self.usesRealEngine
+        #endif
     }
 
     /// The deletion is running (Q32: no Cancel — Step 5's footer is inert
@@ -464,11 +506,13 @@ final class WizardModel: ObservableObject {
 
     // MARK: - Export (Step 4)
 
+    #if !OFFLOAD_APP_STORE
     /// Engine switch: `OFFLOAD_ENGINE=real` runs the real engine; unset or any
     /// other value keeps the mock, so plain `swift run` behaves exactly as
     /// before. Read once, at first export.
     private static let usesRealEngine =
         ProcessInfo.processInfo.environment["OFFLOAD_ENGINE"] == "real"
+    #endif
 
     func startExport() {
         guard case .idle = run, scopeTotal > 0, let exportBase = exportTargetURL else { return }
@@ -484,30 +528,10 @@ final class WizardModel: ObservableObject {
         if !FileManager.default.fileExists(atPath: exportBase.path) {
             try? FileManager.default.createDirectory(at: exportBase, withIntermediateDirectories: true)
         }
-        let selection: YearSelection
-        if latestSelected {
-            // The latest 10 — a count-based fetch the real engine grows later;
-            // .currentYear is the documented approximation (whole current year,
-            // real mode included). The mock treats .currentYear as
-            // "whatever the wizard showed".
-            selection = .currentYear
-        } else {
-            let years = selectedYears.sorted()
-            if years.count == 1 {
-                selection = .year(years[0])
-            } else if let first = years.first, let last = years.last {
-                selection = .range(start: first, end: last)
-            } else {
-                return
-            }
-        }
-        // The engine writes <exportBase>/YYYY/MM, so exportBase is the product
-        // target <picked>/Offload (Q19, derived) — not the picked base; the mock
-        // ignores the path. Device mode (OFFLOAD_DEVICE=real) downloads from
-        // the live phone instead — its .latest choice maps to the N most
-        // recent items by capture date (real device semantics; supersedes the
-        // .currentYear approximation for the device path only).
+        #if !OFFLOAD_APP_STORE
+        guard let selection = librarySelection else { return }
         let request = ExportRequest(exportBase: exportBase, selection: selection)
+        #endif
         // Freeze the progress ETA once per run (FB1.1): one scope walk here,
         // not one per transfer tick. Same number outside device mode anyway.
         runEstimateMinutes = estimatedMinutes
@@ -522,16 +546,22 @@ final class WizardModel: ObservableObject {
                         self?.handleEvent(event)
                     }
                     copiedFiles = source.copiedFiles // the copy's result: the delete candidates (IC3)
-                } else if Self.usesRealEngine {
-                    summary = try await PhotosExportCore.exportAssets(request) { [weak self] event in
-                        self?.handleEvent(event)
-                    }
-                    copiedFiles = [] // Mac-library copies leave Delete grey (Q31)
                 } else {
-                    summary = try await MockEngine.exportAssets(request, limit: scopeTotal) { [weak self] event in
-                        self?.handleEvent(event)
+                    #if OFFLOAD_APP_STORE
+                    throw DeviceDownloadError.cameraUnavailable
+                    #else
+                    if Self.usesRealEngine {
+                        summary = try await PhotosExportCore.exportAssets(request) { [weak self] event in
+                            self?.handleEvent(event)
+                        }
+                        copiedFiles = [] // Mac-library copies leave Delete grey (Q31)
+                    } else {
+                        summary = try await MockEngine.exportAssets(request, limit: scopeTotal) { [weak self] event in
+                            self?.handleEvent(event)
+                        }
+                        copiedFiles = MockEngine.simulatedCopiedFiles(displayTotal: scopeTotal)
                     }
-                    copiedFiles = MockEngine.simulatedCopiedFiles(displayTotal: scopeTotal)
+                    #endif
                 }
                 run = .finished(summary) // stays on Step 4: the completed state owns the screen
             } catch {
@@ -552,6 +582,18 @@ final class WizardModel: ObservableObject {
             }
         }
     }
+
+    #if !OFFLOAD_APP_STORE
+    private var librarySelection: YearSelection? {
+        // The Mac library uses the current year for the latest selection.
+        // The demo uses the wizard's displayed count for that selection.
+        if latestSelected { return .currentYear }
+        let years = selectedYears.sorted()
+        if years.count == 1 { return .year(years[0]) }
+        guard let first = years.first, let last = years.last else { return nil }
+        return .range(start: first, end: last)
+    }
+    #endif
 
     /// "Cancel" (M5.1): stop at once — the task cancel plus, on the device
     /// path, the ICC transfer abort (the mock keeps the task cancel only).
@@ -579,8 +621,12 @@ final class WizardModel: ObservableObject {
         case .assetExported(let index, let total, _):
             // The engine emits 0-based indices; `done` is 1-based.
             run = .running(done: index + 1, total: total)
-        case .assetFailed, .warning:
-            break // by design (mock, device, engine alike): the run continues; ExportSummary carries the numbers
+        case .assetFailed:
+            break // The run continues and the summary carries the failure count.
+        #if !OFFLOAD_APP_STORE
+        case .warning:
+            break
+        #endif
         }
     }
 
@@ -613,11 +659,13 @@ final class WizardModel: ObservableObject {
                 }
             }
         } else {
+            #if !OFFLOAD_APP_STORE
             deleteTask = Task {
                 for await event in MockEngine.simulatedDeletion(copied) {
                     handleDeleteEvent(event)
                 }
             }
+            #endif
         }
     }
 

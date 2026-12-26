@@ -94,7 +94,7 @@ enum Metric {
     static let sidebarInset: CGFloat = 8
     static let sidebarRadius: CGFloat = 18
     static let sidebarPadding: CGFloat = 10
-    static let sidebarBlockGap: CGFloat = 12
+    static let sidebarBlockGap: CGFloat = 16
     static let sidebarCardRadius: CGFloat = 14
     static let sidebarCardPadding: CGFloat = 10
     static let sidebarRowHeight: CGFloat = 32
@@ -105,7 +105,7 @@ enum Metric {
     static let valueRowHeight: CGFloat = 20
     static let foldHeaderHeight: CGFloat = 20
     static let foldHeaderGap: CGFloat = 4
-    static let foldGap: CGFloat = 8
+    static let foldGap: CGFloat = 12
     static let rowGap: CGFloat = 2
     static let checklistGap: CGFloat = 6
     static let contentPageMargin: CGFloat = 20
