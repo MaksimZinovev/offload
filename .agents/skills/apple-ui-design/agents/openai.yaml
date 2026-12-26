@@ -1,0 +1,6 @@
+interface:
+  display_name: "Apple UI Design Skill"
+  short_description: "Design Apple interfaces and check App Store readiness"
+  brand_color: "#2064FF"
+  icon_large: "./assets/icon.svg"
+  default_prompt: "Use $apple-ui-design to review the main task, check the largest Dynamic Type sizes and VoiceOver labels, and report evidence, fixes and retests."

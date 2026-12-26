@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Component lab · Apple UI Design Skill</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  --paper: #f3f4f8; --panel: #fff; --ink: #17171c; --soft: #52525f; --accent: #005bc4;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #101014; --panel: #212127; --ink: #fafaff; --soft: #c8c8d3; --accent: #9ccfff;
+}
+body {
+  max-width: 1000px; margin: auto; padding: clamp(16px, 5vw, 56px);
+  background: var(--paper); color: var(--ink); overflow-wrap: anywhere;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); line-height: 1.1; letter-spacing: -.045em }
+h2 { font-size: 1.25rem; letter-spacing: -.025em }
+p { color: var(--soft); max-width: 68ch; margin-top: .5em }
+header, .bar, .row, .settings, label, button, .summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+header { color: var(--accent); font-weight: 600; margin: 1em 0 }
+svg { width: 1.2em; height: 1.2em; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.preview {
+  margin-block: clamp(20px, 4vw, 36px); background: var(--panel);
+  border-radius: 26px; box-shadow: 0 8px 32px #0000000d;
+}
+.stage {
+  padding: clamp(28px, 8vw, 84px) clamp(12px, 4vw, 42px); border-radius: 26px 26px 0 0;
+  background: radial-gradient(ellipse at 88% 100%, #65e5ff, transparent 52%),
+              radial-gradient(ellipse at 20% 20%, #ba99ff, transparent 48%),
+              linear-gradient(135deg, #242158, #5a4cd6 53%, #102565);
+}
+.bar {
+  background: var(--panel); border-radius: 20px; padding: 16px; justify-content: space-between;
+  box-shadow: 0 8px 28px #15115133;
+}
+.inbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+strong { font-variant-numeric: tabular-nums; font-size: 1.2em; letter-spacing: -.025em }
+#count { color: var(--soft) }
+#visibility { min-width: 44px; padding: .3em; border: none; color: var(--accent); background: transparent }
+#visibility[aria-expanded="true"] .slash { display: none }
+.row { gap: 8px }
+button, select {
+  min-height: 44px; max-width: 100%; padding: .55em 1em; font: inherit; font-weight: 550;
+  border: 1px solid var(--soft); border-radius: 2em; color: inherit; background: var(--panel); cursor: pointer;
+}
+button { gap: .4em; justify-content: center; flex-wrap: nowrap }
+button.primary { background: var(--accent); color: var(--panel); border-color: transparent }
+button:hover, select:hover { box-shadow: 0 0 0 2px var(--ink) }
+button:active { transform: translateY(1px) }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px }
+.settings, .summary { padding: 16px clamp(16px, 3vw, 28px); justify-content: space-between }
+label { cursor: pointer; gap: 8px; min-height: 44px; font-size: .94rem }
+input { accent-color: var(--accent); margin: 0; width: 20px; height: 20px; flex-shrink: 0; cursor: pointer }
+.summary { padding-top: 0; color: var(--soft); font-size: .9rem }
+output { font-weight: 600; color: var(--ink) }
+.liquid, .fallback, [data-liquid] .standard { display: none }
+[data-liquid] .fallback { display: inline }
+@supports (background: color-mix(in srgb, white 80%, transparent)) and
+          ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+  [data-liquid]:not([data-solid]) .bar {
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  }
+  [data-liquid]:not([data-solid]) .fallback { display: none }
+  [data-liquid]:not([data-solid]) .liquid { display: inline }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-liquid]:not([data-solid]) .bar {
+    background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  [data-liquid]:not([data-solid]) .fallback { display: inline }
+  [data-liquid]:not([data-solid]) .liquid { display: none }
+}
+@media (max-width: 600px) {
+  h1 { font-size: 1.5rem }
+  .settings { display: grid; gap: 4px }
+  .settings label { justify-content: space-between }
+  .settings label:has(input) { flex-wrap: nowrap }
+  .settings input { order: 1 }
+  .row { width: 100% }
+  .row button { flex: 1 0 auto; padding-inline: .45em }
+}
+</style>
+</head>
+<body>
+<header>
+  <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="5"/><path d="M2 9h20M10 9v12"/></svg>
+  Apple UI Design Skill
+</header>
+<main>
+  <h1>Component lab</h1>
+  <p>Compare the same inbox toolbar across appearances and text sizes.</p>
+  <section class="preview" aria-label="Interactive web preview">
+    <div class="stage">
+      <div class="bar">
+        <div class="inbox">
+          <strong>Inbox<span id="total"> · <span id="count">3</span></span></strong>
+          <button id="visibility" aria-label="Hide task count" title="Hide task count" aria-controls="total status" aria-expanded="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+          </button>
+        </div>
+        <div class="row">
+          <button id="undo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11q7 0 7 10"/></svg>Reset</button>
+          <button class="primary" id="add"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Add task</button>
+        </div>
+      </div>
+    </div>
+    <div class="settings">
+      <label>Appearance
+        <select id="appearance">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="liquid"> Liquid mode</label>
+      <label><input type="checkbox" id="solid"> Reduce transparency</label>
+      <label><input type="checkbox" id="large"> Larger text</label>
+    </div>
+    <div class="summary">
+      <output id="status" aria-live="polite">3 tasks in your inbox</output>
+      <span role="status">
+        <span class="standard">Solid toolbar</span>
+        <span class="liquid">Liquid preview</span>
+        <span class="fallback">Solid fallback</span>
+      </span>
+    </div>
+  </section>
+  <section>
+    <h2>Try it with a keyboard</h2>
+    <p>Use Tab to focus the eye button. Press Space and check that its accessible name changes from “Hide task count” to “Show task count”. Press Space again to restore the count. Add task increases it and Reset returns it to three.</p>
+    <p>Larger text scales this web preview to 200%. Check that every action stays readable and reachable. Test the largest Dynamic Type sizes and listen to VoiceOver labels separately in the native app.</p>
+    <p>Liquid mode is a web approximation. The toolbar stays solid when your display settings or browser limit transparency.</p>
+  </section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+function update() {
+  const root = document.documentElement;
+  const choice = byId('appearance').value;
+  root.dataset.theme = choice === 'system' ? (systemDark.matches ? 'dark' : 'light') : choice;
+  root.style.fontSize = byId('large').checked ? '200%' : '100%';
+  for (const id of ['liquid', 'solid']) root.toggleAttribute('data-' + id, byId(id).checked);
+}
+document.addEventListener('change', update);
+if (systemDark.addEventListener) systemDark.addEventListener('change', update);
+else systemDark.addListener(update);
+update();
+
+function tasks(n) {
+  byId('count').textContent = n;
+  byId('status').textContent = n + ' tasks in your inbox';
+}
+byId('undo').onclick = () => tasks(3);
+byId('add').onclick = () => tasks(Number(byId('count').textContent) + 1);
+const visibility = byId('visibility');
+visibility.onclick = () => {
+  const show = byId('total').hidden;
+  byId('total').hidden = byId('status').hidden = !show;
+  visibility.setAttribute('aria-expanded', String(show));
+  visibility.title = show ? 'Hide task count' : 'Show task count';
+  visibility.setAttribute('aria-label', visibility.title);
+};
+</script>
+</body>
+</html>
